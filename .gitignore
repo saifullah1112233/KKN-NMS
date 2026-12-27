@@ -1,0 +1,10 @@
+# Never commit local credentials or browser auth sessions
+*_credentials.txt
+whatsapp_chrome_profile/
+
+# Python cache & temp files
+__pycache__/
+*.py[cod]
+*.tmp
+*.bak
+~$*

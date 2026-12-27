@@ -1,0 +1,1642 @@
+[
+ {
+  "id": "W:172.30.65.170",
+  "name": "ABEDIN-INTERNATIONAL-PVT-LTD",
+  "usid": "X1707",
+  "ap_ip": "172.30.65.170",
+  "st_ip": "172.30.65.171",
+  "ap_raw": "AP-X1707-172.30.65.170(AP-ABEDIN-INTERNATIONAL-PVT-LTD)",
+  "st_raw": "ST-X1707-172.30.65.171(ST-ABEDIN-INTERNATIONAL-PVT-LTD)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.30.74",
+  "name": "ADROITSOLS-TECHNOLOGY",
+  "usid": "2400",
+  "ap_ip": "172.30.30.74",
+  "st_ip": "172.30.30.75",
+  "ap_raw": "AP-2400-Adroitsols-172.30.30.74(AP-Adriotsols)",
+  "st_raw": "ST-2400-172.30.30.75(ST- ADROITSOLS-TECHNOLOGY)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.25.98",
+  "name": "AGHA-KHAN",
+  "usid": "4577",
+  "ap_ip": "172.30.25.98",
+  "st_ip": "172.30.25.99",
+  "ap_raw": "AP-4577-AghaKhan-172.30.25.98(AP-AGHA-KHAN)",
+  "st_raw": "ST-4577-172.30.25.99(AP-AGHA-KHAN)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.26",
+  "name": "AGHAZ-HOUSING",
+  "usid": "1825",
+  "ap_ip": "172.30.65.26",
+  "st_ip": "172.30.65.27",
+  "ap_raw": "AP-1825-172.30.65.26(AP-AGHAZ-HOUSING)",
+  "st_raw": "ST-1825-172.30.65.27(ST-AGHAZ-HOUSING)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.226",
+  "name": "AGRIMORE",
+  "usid": "5871",
+  "ap_ip": "172.20.21.226",
+  "st_ip": "172.20.21.227",
+  "ap_raw": "AP-5871-172.20.21.226(AP-AGRIMORE)",
+  "st_raw": "ST-5871-172.20.21.227(ST-AGRIMORE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.19.74",
+  "name": "AH-PETRO-GAS",
+  "usid": "5810",
+  "ap_ip": "172.20.19.74",
+  "st_ip": "172.20.19.75",
+  "ap_raw": "AP-5810-172.20.19.74(AP-AH-PETRO-GAS)",
+  "st_raw": "ST-5810-172.20.19.75(ST-AH-PETRO-GAS)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.52.34",
+  "name": "AIMS",
+  "usid": "2751",
+  "ap_ip": "172.30.52.34",
+  "st_ip": "172.30.52.35",
+  "ap_raw": "AP-2751-AimsHosiery-172.30.52.34(AP-AIMS)",
+  "st_raw": "ST-2751-AimsHosiery-172.30.52.35(AP-AIMS)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.50.50.250",
+  "name": "Allied-Marketing",
+  "usid": "1502",
+  "ap_ip": "172.50.50.250",
+  "st_ip": "",
+  "ap_raw": "AP-1502-172.50.50.250(AP-Allied-Marketing)",
+  "st_raw": "",
+  "mode": "ap_only"
+ },
+ {
+  "id": "W:172.20.20.82",
+  "name": "ALLIED-MARKETING-WL-AQ",
+  "usid": "5552",
+  "ap_ip": "172.20.20.82",
+  "st_ip": "172.20.20.83",
+  "ap_raw": "AP-5552-172.20.20.82(AP-ALLIED-MARKETING-WL-AQ)",
+  "st_raw": "ST-5552-172.20.20.83(ST-ALLIED-MARKETING)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.170",
+  "name": "AMBASSADOR-COMMERCIAL-KITCHEN-EQUIPMENT",
+  "usid": "5696",
+  "ap_ip": "172.20.23.170",
+  "st_ip": "172.20.23.171",
+  "ap_raw": "AP-5696-172.20.23.170(AP-AMBASSADOR-COMMERCIAL-KITCHEN-EQUIPMENT)",
+  "st_raw": "ST-5696-172.20.23.171(ST-AMBASSADOR-COMMERCIAL-KITCHEN-EQUIPMENT)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.60.90",
+  "name": "AQSA-ALTAF",
+  "usid": "X1540",
+  "ap_ip": "172.30.60.90",
+  "st_ip": "",
+  "ap_raw": "AP-X1540-172.30.60.90(AP-AQSA-ALTAF)",
+  "st_raw": "",
+  "mode": "ap_only"
+ },
+ {
+  "id": "W:103.12.199.100",
+  "name": "AQSA-ALTAF-LINK1",
+  "usid": "X1587",
+  "ap_ip": "103.12.199.100",
+  "st_ip": "103.12.199.101",
+  "ap_raw": "AP-X1587-103.12.199.100(AP-AQSA-ALTAF-LINK1)",
+  "st_raw": "ST-X1587-103.12.199.101(ST-AQSA-ALTAF-LINK1)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.210",
+  "name": "AQSA-ALTAF-LINK2",
+  "usid": "X1587",
+  "ap_ip": "172.20.23.210",
+  "st_ip": "172.20.23.211",
+  "ap_raw": "AP-X1587-172.20.23.210(AP-AQSA-ALTAF-LINK2)",
+  "st_raw": "ST-X1587-172.20.23.211(ST-AQSA-ALTAF-LINK2)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.186",
+  "name": "Aqua1-H-697",
+  "usid": "1762",
+  "ap_ip": "172.25.35.186",
+  "st_ip": "172.25.35.187",
+  "ap_raw": "AP-1762-172.25.35.186(AP-Aqua1-H-697)",
+  "st_raw": "ST-1762-172.25.35.187(AP-Aqua1-H-697)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.40.10",
+  "name": "ARCHIVING-DATA",
+  "usid": "2494",
+  "ap_ip": "172.30.40.10",
+  "st_ip": "172.30.40.11",
+  "ap_raw": "AP-2494-172.30.40.10(AP-ARCHIVING-DATA)",
+  "st_raw": "ST-2494-172.30.40.11(ADSPL)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.45.82",
+  "name": "AURNGZAIB",
+  "usid": "4445",
+  "ap_ip": "172.30.45.82",
+  "st_ip": "172.30.45.83",
+  "ap_raw": "AP-4445-172.30.45.82(AP-AURNGZAIB)",
+  "st_raw": "ST-4445-172.30.45.83(AP-AURNGZAIB)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.41.42",
+  "name": "AZGARD-NINE",
+  "usid": "3287",
+  "ap_ip": "172.30.41.42",
+  "st_ip": "172.30.41.43",
+  "ap_raw": "AP-3287-172.30.41.42(AP-AZGARD-NINE)",
+  "st_raw": "ST-3287-172.30.41.43(ST-AZGARD-NINE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.82",
+  "name": "BB-CHEMPACK-INDUSTRIES",
+  "usid": "5103",
+  "ap_ip": "172.20.23.82",
+  "st_ip": "172.20.23.83",
+  "ap_raw": "AP-5103-172.20.23.82(AP-BB-CHEMPACK-INDUSTRIES)",
+  "st_raw": "ST-5103-172.20.23.83(AP-BB-CHEMPACK)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.52.26",
+  "name": "BEACON-WALTON",
+  "usid": "4635",
+  "ap_ip": "172.30.52.26",
+  "st_ip": "172.30.52.27",
+  "ap_raw": "AP-4635-BEACONWALTON-172.30.52.26(AP-BEACON-WALTON)",
+  "st_raw": "ST-4635-172.30.52.27(AP-BEACON-WALTON)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.39.98",
+  "name": "BECON-HOUSE",
+  "usid": "1638",
+  "ap_ip": "172.25.39.98",
+  "st_ip": "172.25.39.99",
+  "ap_raw": "AP-1638-172.25.39.98(AP-BECON-HOUSE)",
+  "st_raw": "ST-1638-172.25.39.99(AP-BECON-HOUSE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.28.2",
+  "name": "BRICKS-TECH",
+  "usid": "5378",
+  "ap_ip": "172.30.28.2",
+  "st_ip": "172.30.28.3",
+  "ap_raw": "AP-5378-172.30.28.2(AP-BRICKS-TECH)",
+  "st_raw": "ST-5378-172.30.28.3(ST-BRICKS-TECH)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.50.42",
+  "name": "BRIGHTO-PAINT",
+  "usid": "5029",
+  "ap_ip": "172.30.50.42",
+  "st_ip": "172.30.50.43",
+  "ap_raw": "AP-5029-172.30.50.42(AP-BRIGHTO-PAINT)",
+  "st_raw": "ST-2943-172.30.50.43(AP-Shan-Ghee-WLT)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.55.178",
+  "name": "BUCKINGHAM-HOME",
+  "usid": "5012",
+  "ap_ip": "172.30.55.178",
+  "st_ip": "172.30.55.179",
+  "ap_raw": "AP-5012-172.30.55.178(AP-BUCKINGHAM-HOME)",
+  "st_raw": "ST-5012-172.30.55.179(ST-BUCKINGHAM-HOME)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.74",
+  "name": "BYTEMAGE",
+  "usid": "X1729",
+  "ap_ip": "172.25.35.74",
+  "st_ip": "172.25.35.75",
+  "ap_raw": "AP-X1729-172.25.35.74(AP-BYTEMAGE)",
+  "st_raw": "ST-X1729-172.25.35.75(ST-BYTEMAGE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.200.90",
+  "name": "CALL-COUIER -SHK",
+  "usid": "",
+  "ap_ip": "172.30.200.90",
+  "st_ip": "172.30.200.91",
+  "ap_raw": "AP-172.30.200.90(AP-CALL-COUIER -SHK)",
+  "st_raw": "ST-172.30.200.91(ST-CALL COUIER-SHK)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.30.170",
+  "name": "CALL-COURIER",
+  "usid": "5545",
+  "ap_ip": "172.30.30.170",
+  "st_ip": "172.30.30.171",
+  "ap_raw": "AP-5545-172.30.30.170(AP-CALL-COURIER)",
+  "st_raw": "ST-5545-172.30.30.171(ST-CALL-COURIER)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.94",
+  "name": "CALL-COURIER",
+  "usid": "5705",
+  "ap_ip": "172.30.65.94",
+  "st_ip": "172.20.23.107",
+  "ap_raw": "AP-5705-172.30.65.94(AP-CALL-COURIER)",
+  "st_raw": "ST-5705-172.20.23.107(ST-CALL-COURIER)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.162",
+  "name": "CALL-COURIER-COLLABS-BACKUP",
+  "usid": "5603",
+  "ap_ip": "172.25.35.162",
+  "st_ip": "172.25.35.163",
+  "ap_raw": "AP-5603-172.25.35.162(CALL-COURIER-COLLABS-BACKUP)",
+  "st_raw": "ST-5603-172.25.35.163(CALL-COURIER-COLLABS-BACKUP)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.186",
+  "name": "CALL-COURIER-HO",
+  "usid": "5481",
+  "ap_ip": "172.30.65.186",
+  "st_ip": "172.30.65.187",
+  "ap_raw": "AP-172.30.65.186(AP-CALL-COURIER-HO)",
+  "st_raw": "ST-5481-172.30.65.187(ST-CALL-COURIER-HO)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.35.178",
+  "name": "CALL-COURIER-MANGA-MANDI",
+  "usid": "5954",
+  "ap_ip": "172.30.35.178",
+  "st_ip": "172.30.35.179",
+  "ap_raw": "AP-5954-172.30.35.178(AP-CALL-COURIER-MANGA-MANDI)",
+  "st_raw": "ST-5954-172.30.35.179(ST-CALL-COURIER-MANGA-MANDI)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.66",
+  "name": "CALL-COURIER-MC",
+  "usid": "",
+  "ap_ip": "172.25.35.66",
+  "st_ip": "172.25.35.67",
+  "ap_raw": "AP-172.25.35.66-(AP-CALL-COURIER-MC)",
+  "st_raw": "ST-172.25.35.67(ST- CALL-COURIER-MC)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.130",
+  "name": "CALL-COURIER-SABZAZAR-BRANCH",
+  "usid": "5469",
+  "ap_ip": "172.30.70.130",
+  "st_ip": "172.30.70.131",
+  "ap_raw": "AP-5469-172.30.70.130(AP-CALL-COURIER-SABZAZAR-BRANCH)",
+  "st_raw": "ST-5469-172.30.70.131(ST-CALL-COURIER-SABZAZAR-BRANCH)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.114",
+  "name": "CALL-COURIER-SC",
+  "usid": "5150",
+  "ap_ip": "172.20.23.114",
+  "st_ip": "172.20.23.115",
+  "ap_raw": "AP-5150-172.20.23.114(AP-CALL-COURIER-SC)",
+  "st_raw": "ST-5150-172.20.23.115(ST-CALL-COURIER-SC)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.200.92",
+  "name": "CALL-COURIER-SHK2",
+  "usid": "",
+  "ap_ip": "172.30.200.92",
+  "st_ip": "172.30.200.93",
+  "ap_raw": "AP-172.30.200.92(AP-CALL-COUIER-SHK2)",
+  "st_raw": "ST-172.30.200.93(ST-CALL-COURIER-SHK2)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.30.35",
+  "name": "CALL-COURIER-SUNDER",
+  "usid": "",
+  "ap_ip": "",
+  "st_ip": "172.30.30.35",
+  "ap_raw": "",
+  "st_raw": "ST-172.30.30.35(ST-CALL-COURIER-SUNDER)",
+  "mode": "st_only"
+ },
+ {
+  "id": "W:172.30.30.122",
+  "name": "CALL-COURIER-THOKAR-BRANCH",
+  "usid": "5149",
+  "ap_ip": "172.30.30.122",
+  "st_ip": "172.30.30.123",
+  "ap_raw": "AP-5149-172.30.30.122(AP- CALL-COURIER-THOKAR-BRANCH)",
+  "st_raw": "ST-5149-172.30.30.123(ST-CALL-COURIER-THOKAR)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.24.58",
+  "name": "CALL-COURIER-WAREHOUSE-FWD-HUB",
+  "usid": "5566",
+  "ap_ip": "172.30.24.58",
+  "st_ip": "172.30.24.59",
+  "ap_raw": "AP-5566-172.30.24.58(AP-CALL-COURIER-WAREHOUSE-FWD-HUB)",
+  "st_raw": "ST-5566-172.30.24.59(ST-CALL-COURIER-WAREHOUSE-FWD-HUB)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.10",
+  "name": "CEO-MGMT-WL",
+  "usid": "",
+  "ap_ip": "172.30.65.10",
+  "st_ip": "172.30.65.11",
+  "ap_raw": "AP-0000-172.30.65.10(AP-CEO-MGMT-WL)",
+  "st_raw": "ST-0000-172.30.65.11(ST-CEO-MGMT-WL)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.35.202",
+  "name": "CHASHNI-CORP",
+  "usid": "7010",
+  "ap_ip": "172.30.35.202",
+  "st_ip": "172.30.35.203",
+  "ap_raw": "AP-7010-172.30.35.202(AP-CHASHNI-CORP)",
+  "st_raw": "ST-7010-172.30.35.203(ST-CHASHNI-CORP)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.75.34",
+  "name": "CHILLAX-RUBBER-MUSTAFABAD",
+  "usid": "3742",
+  "ap_ip": "172.30.75.34",
+  "st_ip": "172.30.75.35",
+  "ap_raw": "AP-3742-172.30.75.34(AP-CHILLAX-RUBBER-MUSTAFABAD)",
+  "st_raw": "ST-3742-172.30.75.35(ST-CHILLAX-RUBBER-MUSTAFABAD)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.25.90",
+  "name": "CHILLAX-RUBBER-SABZIMANDI",
+  "usid": "1701",
+  "ap_ip": "172.30.25.90",
+  "st_ip": "172.30.25.91",
+  "ap_raw": "AP-1701-172.30.25.90(AP-CHILLAX-RUBBER-SABZIMANDI)",
+  "st_raw": "ST-1701-172.30.25.91(ST-CHILLAX-RUBBER-AI)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.25.82",
+  "name": "CHILLAX-RUBBER-SABZIMANDI-L2",
+  "usid": "",
+  "ap_ip": "172.30.25.82",
+  "st_ip": "172.30.25.83",
+  "ap_raw": "AP-172.30.25.82(AP-CHILLAX-RUBBER-SABZIMANDI-L2)",
+  "st_raw": "ST-172.30.25.83(ST-CHILLAX-RUBBER-SABZIMANDI-L2)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.154",
+  "name": "COLLABORATE-SOLUTION",
+  "usid": "2930",
+  "ap_ip": "172.30.70.154",
+  "st_ip": "172.30.70.155",
+  "ap_raw": "AP-2930-172.30.70.154(AP-COLLABORATE-SOLUTION)",
+  "st_raw": "ST-2930-172.30.70.155(ST-COLLABORATE-SOLUTION)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.210",
+  "name": "COLLISION-COWORKING",
+  "usid": "X1676",
+  "ap_ip": "172.20.21.210",
+  "st_ip": "172.20.21.211",
+  "ap_raw": "AP-X1676-172.20.21.210(AP-COLLISION-COWORKING)",
+  "st_raw": "ST-X1676-172.20.21.211(ST-COLLISION-COWORKING)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.55.74",
+  "name": "CONATURAL",
+  "usid": "2698",
+  "ap_ip": "172.30.55.74",
+  "st_ip": "172.30.55.75",
+  "ap_raw": "AP-2698-172.30.55.74(AP-CONATURAL)",
+  "st_raw": "ST-2698-172.30.55.75(ST-CONATURAL)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.100.49",
+  "name": "CUBEX-WEATHERLY-KASUR",
+  "usid": "3088",
+  "ap_ip": "172.30.100.49",
+  "st_ip": "172.30.100.50",
+  "ap_raw": "AP-3088-172.30.100.49(AP-CUBEX-WEATHERLY-KASUR)",
+  "st_raw": "AP-3088-172.30.100.50(AP-CUBEX-WEATHERLY-KASUR)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.82",
+  "name": "CUBEXS-WHEATHERLY-MANGA-MANDI",
+  "usid": "4968",
+  "ap_ip": "172.30.70.82",
+  "st_ip": "172.30.70.83",
+  "ap_raw": "AP-4968-172.30.70.82(AP-CUBEXS-WHEATHERLY-MANGA-MANDI)",
+  "st_raw": "ST-4968-172.30.70.83(ST-CUBEXS-MANGA-MANDI)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.40.74",
+  "name": "CYBER-SYSTEM",
+  "usid": "4798",
+  "ap_ip": "172.30.40.74",
+  "st_ip": "172.30.40.75",
+  "ap_raw": "AP-4798-172.30.40.74(AP-CYBER-SYSTEM)",
+  "st_raw": "ST-4798-172.30.40.75(ST-CYBER-SYSTEM)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.66",
+  "name": "DIN-TEXTILE",
+  "usid": "1767",
+  "ap_ip": "172.20.23.66",
+  "st_ip": "172.20.23.67",
+  "ap_raw": "AP-1767-172.20.23.66(AP-DIN-TEXTILE)",
+  "st_raw": "ST-1767-172.20.23.67(ST-DIN-TEXTILE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.30.90",
+  "name": "DOT-PRINT-1",
+  "usid": "5487",
+  "ap_ip": "172.30.30.90",
+  "st_ip": "172.30.30.91",
+  "ap_raw": "AP-5487-172.30.30.90(AP-DOT-PRINT-1)",
+  "st_raw": "ST-5487-172.30.30.91(ST-DOT-PRINT-1)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.30.98",
+  "name": "DOT-PRINT-2",
+  "usid": "5487",
+  "ap_ip": "172.30.30.98",
+  "st_ip": "172.30.30.99",
+  "ap_raw": "AP-5487-172.30.30.98(AP- DOT-PRINT-2)",
+  "st_raw": "ST-5487-172.30.30.99(ST-DOT-PRINT-2)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.45.2",
+  "name": "EDRAAK-50M-CHUNG",
+  "usid": "X1741",
+  "ap_ip": "172.30.45.2",
+  "st_ip": "172.30.45.3",
+  "ap_raw": "AP-X1741-172.30.45.2(AP-EDRAAK-50M-CHUNG)",
+  "st_raw": "ST-X1741-172.30.45.3(ST-EDRAAK-50M-CHUNG)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.29.50.170",
+  "name": "EDUCATIONAL-SERVICES-BACKUP",
+  "usid": "5717",
+  "ap_ip": "172.29.50.170",
+  "st_ip": "172.29.50.171",
+  "ap_raw": "AP-5717-172.29.50.170(AP-EDUCATIONAL-SERVICES-BACKUP)",
+  "st_raw": "ST-5717-172.29.50.171(ST-EDUCATIONAL-SERVICES-BACKUP)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.106",
+  "name": "EDUCATIONAL-SERVICES-PVT-LTD-SA-GARDEN",
+  "usid": "7014",
+  "ap_ip": "172.30.70.106",
+  "st_ip": "172.30.70.107",
+  "ap_raw": "AP-7014-172.30.70.106 (EDUCATIONAL-SERVICES-PVT-LTD-SA-GARDEN)",
+  "st_raw": "ST-7014-172.30.70.107 (ST-EDUCATIONAL-SERVICES-PVT-LTD-SA-GARDEN)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.55.66",
+  "name": "EXPERTS-ENTERPRISES",
+  "usid": "X1705",
+  "ap_ip": "172.30.55.66",
+  "st_ip": "172.30.55.67",
+  "ap_raw": "AP-X1705-172.30.55.66(AP-EXPERTS-ENTERPRISES)",
+  "st_raw": "ST-X1705-172.30.55.67(ST-EXPERTS-ENTERPRISES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.41.154",
+  "name": "FAMOUS-BRAND-PVT-LTD-100M-BKP",
+  "usid": "4618",
+  "ap_ip": "172.30.41.154",
+  "st_ip": "172.30.41.155",
+  "ap_raw": "AP-4618-172.30.41.154(AP-FAMOUS-BRAND-PVT-LTD-100M-BKP)",
+  "st_raw": "ST-4618-172.30.41.155(ST-FAMOUS-BRAND-PVT-LTD-100M-BKP)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.39.162",
+  "name": "FatimaFertilizer-(AP-2227",
+  "usid": "2227",
+  "ap_ip": "172.25.39.162",
+  "st_ip": "172.25.39.163",
+  "ap_raw": "AP-2227-FatimaFertilizer-172.25.39.162(AP-2227)",
+  "st_raw": "ST-2227-FatimaFertilizer-172.25.39.163(AP-2227)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.186",
+  "name": "FOUR-BROUTHERS",
+  "usid": "2426",
+  "ap_ip": "172.30.70.186",
+  "st_ip": "172.30.70.187",
+  "ap_raw": "AP-2426-172.30.70.186-(AP-FOUR-BROUTHERS)",
+  "st_raw": "ST-2426-172.30.70.187-(ST-FOUR-BROTHERS)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.41.194",
+  "name": "FRAG-GAMES",
+  "usid": "7103",
+  "ap_ip": "172.30.41.194",
+  "st_ip": "172.30.41.195",
+  "ap_raw": "AP-7103-172.30.41.194(AP-FRAG-GAMES)",
+  "st_raw": "ST-7103-172.30.41.195(ST-FRAG-GAMES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.106",
+  "name": "FROEBELS-INTERNATIONAL-BACKUP",
+  "usid": "2269",
+  "ap_ip": "172.30.65.106",
+  "st_ip": "172.30.65.107",
+  "ap_raw": "AP-2269-172.30.65.106(AP-FROEBELS-INTERNATIONAL-BACKUP)",
+  "st_raw": "ST-2269-172.30.65.107(ST-FROEBELS-INTERNATIONAL-BACKUP)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.32.42",
+  "name": "FROEBOLS-PVT-LTD",
+  "usid": "7105",
+  "ap_ip": "172.30.32.42",
+  "st_ip": "172.30.32.43",
+  "ap_raw": "AP-7105-172.30.32.42(AP-FROEBOLS-PVT-LTD)",
+  "st_raw": "ST-7105-172.30.32.43(ST-FROEBOLS-PVT-LTD)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.42",
+  "name": "GAM-CORP-8",
+  "usid": "1639",
+  "ap_ip": "172.25.35.42",
+  "st_ip": "172.25.35.43",
+  "ap_raw": "AP-1639-172.25.35.42(AP-GAM-CORP-8)",
+  "st_raw": "ST-1639-172.25.35.43(AP-GAM-CORP-8)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.170",
+  "name": "GM-CABLES",
+  "usid": "1648",
+  "ap_ip": "172.25.35.170",
+  "st_ip": "172.25.35.171",
+  "ap_raw": "AP-1648-172.25.35.170(AP-GM-CABLES)",
+  "st_raw": "ST-1648-172.25.35.171(Ap-GM-CABLES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.55.122",
+  "name": "GMC2",
+  "usid": "",
+  "ap_ip": "172.30.55.122",
+  "st_ip": "172.30.55.123",
+  "ap_raw": "AP-LIDHER-GAJJUMMATTA-172.30.55.122(AP-GMC2)",
+  "st_raw": "ST-GAJJUMMATTA-LIDHER-172.30.55.123(AP-GMC2)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.234",
+  "name": "GOR-MGMT-WL-GM",
+  "usid": "",
+  "ap_ip": "172.30.65.234",
+  "st_ip": "172.30.65.235",
+  "ap_raw": "AP-NA-172.30.65.234(AP-GOR-MGMT-WL-GM)",
+  "st_raw": "ST-NA-172.30.65.235(ST-GOR-MGMT-WL-GM)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.18",
+  "name": "GOR-PHASE-9-MGMT-WL-TH",
+  "usid": "",
+  "ap_ip": "172.30.70.18",
+  "st_ip": "172.30.70.19",
+  "ap_raw": "AP-NA-172.30.70.18(AP-GOR-PHASE-9-MGMT-WL-TH)",
+  "st_raw": "ST-NA-172.30.70.19(ST-GOR-PHASE-9-MGMT-WL-TH)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.162",
+  "name": "GT-PHARMA",
+  "usid": "5643",
+  "ap_ip": "172.20.23.162",
+  "st_ip": "172.20.23.163",
+  "ap_raw": "AP-5643-172.20.23.162(AP-GT-PHARMA)",
+  "st_raw": "ST-5643-172.20.23.163(ST-GT-PHARMA)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.35.66",
+  "name": "HAIER-PAKISTAN",
+  "usid": "5964",
+  "ap_ip": "172.30.35.66",
+  "st_ip": "172.30.35.67",
+  "ap_raw": "AP-5964-172.30.35.66(AP-HAIER-PAKISTAN)",
+  "st_raw": "ST-5964-172.30.35.67(ST-HAIER-PAKISTAN)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.98",
+  "name": "Hexter",
+  "usid": "1718",
+  "ap_ip": "172.20.21.98",
+  "st_ip": "172.20.21.99",
+  "ap_raw": "AP-1718-172.20.21.98(AP-Hexter)",
+  "st_raw": "ST-1718-172.20.21.99(AP-Hexter)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.40.34",
+  "name": "IHSAN-COTTON-PRODUCTS",
+  "usid": "5686",
+  "ap_ip": "172.30.40.34",
+  "st_ip": "172.30.40.35",
+  "ap_raw": "AP-5686-172.30.40.34(AP-IHSAN-COTTON-PRODUCTS)",
+  "st_raw": "ST-5686-172.30.40.35(ST-IHSAN-COTTON-PRODUCTS)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:103.178.120.57",
+  "name": "Immi",
+  "usid": "1565",
+  "ap_ip": "",
+  "st_ip": "103.178.120.57",
+  "ap_raw": "",
+  "st_raw": "Routerboard-1565-103.178.120.57(Immi)",
+  "mode": "single"
+ },
+ {
+  "id": "W:172.30.70.2",
+  "name": "IMMI",
+  "usid": "1565",
+  "ap_ip": "172.30.70.2",
+  "st_ip": "172.30.70.3",
+  "ap_raw": "AP-1565-172.30.70.2(AP-IMMI)",
+  "st_raw": "ST-1565-172.30.70.3(AP-IMMI)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.55.50",
+  "name": "IMMI-GM-3KKN",
+  "usid": "2622",
+  "ap_ip": "172.30.55.50",
+  "st_ip": "172.30.55.51",
+  "ap_raw": "AP-2622-172.30.55.50(AP-IMMI-GM-3KKN)",
+  "st_raw": "ST-2622-172.30.55.51(AP-IMMI-GM-3KKN)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.98",
+  "name": "IMMI-MAPLE-DRIVE",
+  "usid": "2330",
+  "ap_ip": "172.30.65.98",
+  "st_ip": "172.30.65.99",
+  "ap_raw": "AP-2330-172.30.65.98(KKN_MD2)",
+  "st_raw": "ST-2330-172.30.65.99(ST-IMMI-MAPLE-DRIVE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.18",
+  "name": "IMMI-MAPLE-DRIVE-50MB-RM",
+  "usid": "2329",
+  "ap_ip": "172.30.65.18",
+  "st_ip": "172.30.65.19",
+  "ap_raw": "AP-2329-172.30.65.18(KKN_MD)",
+  "st_raw": "ST-2329-172.30.65.19(ST-IMMI-MAPLE-DRIVE-50MB-RM)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.30.234",
+  "name": "IMPERIAL-PACKAGES",
+  "usid": "",
+  "ap_ip": "172.30.30.234",
+  "st_ip": "172.30.30.235",
+  "ap_raw": "AP-172.30.30.234(AP- IMPERIAL-PACKAGES)",
+  "st_raw": "ST-172.30.30.235(ST-IMPERIAL-PACKAGES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.234",
+  "name": "INFINITY-HEALTHCARE",
+  "usid": "2723",
+  "ap_ip": "172.20.23.234",
+  "st_ip": "172.20.23.235",
+  "ap_raw": "AP-2723-172.20.23.234(AP-INFINITY-HEALTHCARE)",
+  "st_raw": "ST-2723-172.20.23.235(ST-INFINITY-HEALTHCARE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.194",
+  "name": "JALAL-SONS",
+  "usid": "5721",
+  "ap_ip": "172.20.23.194",
+  "st_ip": "172.20.23.195",
+  "ap_raw": "AP-5721-172.20.23.194(AP-JALAL-SONS)",
+  "st_raw": "ST-5721-172.20.23.195(ST-JALAL-SONS)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.74",
+  "name": "JU-ASSOCIATES",
+  "usid": "2394",
+  "ap_ip": "172.30.70.74",
+  "st_ip": "172.30.70.75",
+  "ap_raw": "AP-2394-172.30.70.74(AP-ROMANA-6)",
+  "st_raw": "ST-5052-172.30.70.75(ST-JU-ASSOCIATES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.11",
+  "name": "KING-REVOLUTION-BACKUP",
+  "usid": "2328",
+  "ap_ip": "",
+  "st_ip": "172.20.23.11",
+  "ap_raw": "",
+  "st_raw": "ST-2328-172.20.23.11( KING-REVOLUTION-BACKUP)",
+  "mode": "st_only"
+ },
+ {
+  "id": "W:172.30.35.90",
+  "name": "LAHORE-POLYPROPYLENE-INDUSTRIES",
+  "usid": "5673",
+  "ap_ip": "172.30.35.90",
+  "st_ip": "172.30.35.91",
+  "ap_raw": "AP-5673-172.30.35.90(AP-LAHORE-POLYPROPYLENE-INDUSTRIES)",
+  "st_raw": "ST-5673-172.30.35.91(ST-LAHORE-POLYPROPYLENE-INDUSTRIES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.234",
+  "name": "LOCAL-GOVERNMENT-AND-COMMUNITY",
+  "usid": "5811",
+  "ap_ip": "172.20.21.234",
+  "st_ip": "172.20.20.243",
+  "ap_raw": "AP-5811-172.20.21.234(AP-LOCAL-GOVERNMENT-AND-COMMUNITY)",
+  "st_raw": "ST-5811-172.20.20.243(ST-LOCAL-GOVERNMENT-AND-COMMUNITY)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.25.58",
+  "name": "M&P-Ravi-Road",
+  "usid": "2483",
+  "ap_ip": "172.30.25.58",
+  "st_ip": "172.30.25.59",
+  "ap_raw": "AP-2483-172.30.25.58(AP-M&P-Ravi-Road)",
+  "st_raw": "ST-2483-172.30.25.59(AP-M&P-Ravi-Road)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.58",
+  "name": "M/S-NEW-CITY-PARADISE",
+  "usid": "X1689",
+  "ap_ip": "172.20.21.58",
+  "st_ip": "172.20.21.59",
+  "ap_raw": "AP-X1689-172.20.21.58(AP-M/S-NEW-CITY-PARADISE)",
+  "st_raw": "ST-X1689-172.20.21.59(ST-M/S-NEW-CITY-PARADISE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.39.138",
+  "name": "MADINA1",
+  "usid": "2027",
+  "ap_ip": "172.25.39.138",
+  "st_ip": "172.25.39.139",
+  "ap_raw": "AP-2027-172.25.39.138(AP-MADINA1)",
+  "st_raw": "ST-2027-172.25.39.139(AP-MADINA1)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.138",
+  "name": "MANGLA-GREEN-HOUSING",
+  "usid": "5492",
+  "ap_ip": "172.20.23.138",
+  "st_ip": "172.20.23.139",
+  "ap_raw": "AP-5492-172.20.23.138(AP-MANGLA-GREEN-HOUSING)",
+  "st_raw": "ST-5492-172.20.23.139(ST-MANGLA-GREEN-HOUSING)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.218",
+  "name": "McDonaldsNT",
+  "usid": "1640",
+  "ap_ip": "172.25.35.218",
+  "st_ip": "172.25.35.219",
+  "ap_raw": "AP-1640-172.25.35.218(AP-McDonaldsNT)",
+  "st_raw": "ST-1640-172.25.35.219(AP-McDonaldsNT)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.52.10",
+  "name": "MEDIX-MEDICAL-BILLING-HO",
+  "usid": "4160",
+  "ap_ip": "172.30.52.10",
+  "st_ip": "172.30.52.11",
+  "ap_raw": "AP-4160-172.30.52.10(MEDIX-MEDICAL-BILLING-HO)",
+  "st_raw": "ST-4160-172.30.52.11(MEDIX-MEDICAL-BILLING-HO)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.146",
+  "name": "MICRO-TECH-KKN",
+  "usid": "2871",
+  "ap_ip": "172.30.70.146",
+  "st_ip": "172.30.70.147",
+  "ap_raw": "AP-2871-172.30.70.146(AP-MICRO-TECH-KKN)",
+  "st_raw": "ST-2871-172.30.70.147(AP-MICRO-TECH-KKN)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.146",
+  "name": "MSQ-DEVELOPERS",
+  "usid": "X1722",
+  "ap_ip": "172.20.23.146",
+  "st_ip": "172.20.23.147",
+  "ap_raw": "AP-X1722-172.20.23.146(AP-MSQ-DEVELOPERS)",
+  "st_raw": "ST-X1722-172.20.23.147(ST-MSQ-DEVELOPERS)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.34",
+  "name": "MUKHATAR-RAFIQ-FOUNDATION-MRF-20MB-BACKUP",
+  "usid": "5706",
+  "ap_ip": "172.20.21.34",
+  "st_ip": "172.20.21.35",
+  "ap_raw": "AP-5706-172.20.21.34(AP-MUKHATAR-RAFIQ-FOUNDATION-MRF-20MB-BACKUP)",
+  "st_raw": "ST-5706-172.20.21.35(ST-MUKHATAR-RAFIQ-FOUNDATION-MRF-20MB-BACKUP)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.41.26",
+  "name": "MULLER&PHIPS-K",
+  "usid": "2834",
+  "ap_ip": "172.30.41.26",
+  "st_ip": "172.30.41.27",
+  "ap_raw": "AP-2834-172.30.41.26(AP-MULLER&PHIPS-K)",
+  "st_raw": "ST-2834-172.30.41.27(AP-MULLER&PHIPS-K)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.35.106",
+  "name": "MULLER&PHIPS-SHAHPUR",
+  "usid": "4488",
+  "ap_ip": "172.30.35.106",
+  "st_ip": "172.30.35.107",
+  "ap_raw": "AP-4488-172.30.35.106(AP-MULLER&PHIPS-SHAHPUR)",
+  "st_raw": "ST-4488-172.30.35.107(AP-MULLER&PHIPS-SHAHPUR)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.52.18",
+  "name": "MULLER-&-PHILLIPS",
+  "usid": "5716",
+  "ap_ip": "172.30.52.18",
+  "st_ip": "172.30.52.19",
+  "ap_raw": "AP-5716-172.30.52.18(AP-MULLER-&-PHILLIPS)",
+  "st_raw": "ST-5716-172.30.52.19(ST-MULLER-&-PHILLIPS)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.32.2",
+  "name": "MULLER-AND-PHIPPS",
+  "usid": "2386",
+  "ap_ip": "172.30.32.2",
+  "st_ip": "172.30.32.3",
+  "ap_raw": "AP-2386-172.30.32.2(AP-Muller-Phipps)",
+  "st_raw": "ST-2386-172.30.32.3(ST-  MULLER-AND-PHIPPS)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.30.106",
+  "name": "NAZARIA-I-PAKISTAN-BACKUP",
+  "usid": "3879",
+  "ap_ip": "172.30.30.106",
+  "st_ip": "172.30.30.107",
+  "ap_raw": "AP-3879-172.30.30.106(AP-NAZARIA-I-PAKISTAN-BACKUP)",
+  "st_raw": "ST-3879-172.30.30.107(ST- NAZARIA-I-PAKISTAN-BACKUP)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.24.74",
+  "name": "NCBA-E",
+  "usid": "X1688",
+  "ap_ip": "172.30.24.74",
+  "st_ip": "172.30.24.75",
+  "ap_raw": "AP-X1688-172.30.24.74(AP-NCBA-E)",
+  "st_raw": "ST-X1688-172.30.24.75(ST-NCBA-E)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.20.34",
+  "name": "NEXT-BROADBAND-FORTRESS-STADIUM",
+  "usid": "4701",
+  "ap_ip": "172.20.20.34",
+  "st_ip": "172.20.20.35",
+  "ap_raw": "AP-4701-172.20.20.34(AP-NEXT-BROADBAND-FORTRESS-STADIUM)",
+  "st_raw": "ST-4701-172.20.20.35(ST-NEXT-BROADBAND-FORTRESS-STADIUM)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.74",
+  "name": "NGN-TECHNOLOGIES",
+  "usid": "X1702",
+  "ap_ip": "172.20.23.74",
+  "st_ip": "172.20.23.75",
+  "ap_raw": "AP-X1702-172.20.23.74(AP-NGN-TECHNOLOGIES)",
+  "st_raw": "ST-X1702-172.20.23.75(ST-NGN-TECHNOLOGIES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.55.2",
+  "name": "NISHAT-MILLS-BACKUP",
+  "usid": "2326",
+  "ap_ip": "172.30.55.2",
+  "st_ip": "172.30.55.3",
+  "ap_raw": "AP-5042-172.30.55.2{NISHAT-MILLS-BACKUP}",
+  "st_raw": "ST-5042-172.30.55.3{NISHAT-MILLS-BACKUP}",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.202",
+  "name": "NORSON-CHEMICAL-INDUSTRIES",
+  "usid": "5398",
+  "ap_ip": "172.25.35.202",
+  "st_ip": "172.25.35.203",
+  "ap_raw": "AP-5398-172.25.35.202(AP-NORSON-CHEMICAL-INDUSTRIES)",
+  "st_raw": "ST-5398-172.25.35.203(ST-NORSON-CHEMICAL-INDUSTRIES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.20.178",
+  "name": "NOSHERWAN-AMIR",
+  "usid": "X1756",
+  "ap_ip": "172.20.20.178",
+  "st_ip": "",
+  "ap_raw": "AP-X1756-172.20.20.178(AP-NOSHERWAN-AMIR)",
+  "st_raw": "",
+  "mode": "ap_only"
+ },
+ {
+  "id": "W:172.30.30.130",
+  "name": "NOSHERWAN-AMIR",
+  "usid": "X1732",
+  "ap_ip": "172.30.30.130",
+  "st_ip": "172.30.30.131",
+  "ap_raw": "AP-X1732-172.30.30.130(AP-NOSHERWAN-AMIR)",
+  "st_raw": "ST-X1732-172.30.30.131(ST-NOSHERWAN-AMIR)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.60.82",
+  "name": "ODONUT",
+  "usid": "2896",
+  "ap_ip": "172.30.60.82",
+  "st_ip": "172.30.60.83",
+  "ap_raw": "AP-2896-O-Donuts-172.30.60.82(AP-ODONUT)",
+  "st_raw": "ST-2896-O-Donuts-172.30.60.83(AP-ODONUT)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.35.122",
+  "name": "ONSOLE",
+  "usid": "4598",
+  "ap_ip": "172.30.35.122",
+  "st_ip": "172.30.35.123",
+  "ap_raw": "AP-4598-172.30.35.122(AP-ONSOLE)",
+  "st_raw": "ST-4598-172.30.35.123(ST-ONSOLE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.25.50",
+  "name": "ONSOLE-PVT",
+  "usid": "2779",
+  "ap_ip": "172.30.25.50",
+  "st_ip": "172.30.25.51",
+  "ap_raw": "AP-2779-172.30.25.50(AP-ONSOLE-PVT)",
+  "st_raw": "ST-2779-172.30.25.51(AP-ONSOLE-PVT)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.50",
+  "name": "PADELIN-PAKISTAN",
+  "usid": "5360",
+  "ap_ip": "172.20.23.50",
+  "st_ip": "172.20.23.51",
+  "ap_raw": "AP-5360-172.20.23.50(AP-PADELIN-PAKISTAN)",
+  "st_raw": "ST-5360-172.20.23.51(ST-PADELIN-PAKISTAN)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.11",
+  "name": "PAK-PETROLEUM-2M",
+  "usid": "1659",
+  "ap_ip": "",
+  "st_ip": "172.25.35.11",
+  "ap_raw": "",
+  "st_raw": "ST-1659-172.25.35.11(AP-PAK-PETROLEUM-2M)",
+  "mode": "st_only"
+ },
+ {
+  "id": "W:172.20.23.242",
+  "name": "PAK-TURK2",
+  "usid": "1854",
+  "ap_ip": "172.20.23.242",
+  "st_ip": "172.20.23.243",
+  "ap_raw": "AP-1854-172.20.23.242(AP-PAK-TURK2)",
+  "st_raw": "ST-1854-172.20.23.243(AP-PAK-TURK2)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.29.26",
+  "name": "PARK-VIEW1",
+  "usid": "",
+  "ap_ip": "172.25.29.26",
+  "st_ip": "172.25.29.27",
+  "ap_raw": "AP-Park-View1L2-172.25.29.26(AP-PARK-VIEW1)",
+  "st_raw": "ST-ParkViewOffice-172.25.29.27(AP-PARK-VIEW1)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.29.2",
+  "name": "PARKVIEW",
+  "usid": "",
+  "ap_ip": "172.25.29.2",
+  "st_ip": "172.25.29.3",
+  "ap_raw": "AP-Park-View-Main-172.25.29.2(AP-PARKVIEW)",
+  "st_raw": "ST-Park-View-Main-172.25.29.3(AP-PARKVIEW)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:10.180.10.46",
+  "name": "PC",
+  "usid": "",
+  "ap_ip": "10.180.10.46",
+  "st_ip": "",
+  "ap_raw": "AP-HajiParkToParagon-10.180.10.46(AP-PC)",
+  "st_raw": "",
+  "mode": "ap_only"
+ },
+ {
+  "id": "W:172.30.70.26",
+  "name": "PEL",
+  "usid": "2033",
+  "ap_ip": "172.30.70.26",
+  "st_ip": "172.30.70.27",
+  "ap_raw": "AP-2033-172.30.70.26(AP-PEL)",
+  "st_raw": "ST-2033-172.30.70.27(AP-PEL)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.122",
+  "name": "POLY-PLAST-JM",
+  "usid": "",
+  "ap_ip": "172.20.21.122",
+  "st_ip": "172.20.21.123",
+  "ap_raw": "AP-172.20.21.122(AP-POLY-PLAST-JM)",
+  "st_raw": "ST-172.20.21.123(ST- POLY-PLAST-JM)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.29.50.186",
+  "name": "PROGRESSIVE-EDUCATION-PROFESSIONAL",
+  "usid": "7095",
+  "ap_ip": "172.29.50.186",
+  "st_ip": "172.29.50.187",
+  "ap_raw": "AP-7095-172.29.50.186(AP-PROGRESSIVE-EDUCATION-PROFESSIONAL)",
+  "st_raw": "ST-7095-172.29.50.187(ST-PROGRESSIVE-EDUCATION-PROFESSIONAL)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.41.178",
+  "name": "PUNJAB-RING-ROAD-AUTHORITY",
+  "usid": "7013",
+  "ap_ip": "172.30.41.178",
+  "st_ip": "172.30.41.179",
+  "ap_raw": "AP-7013-172.30.41.178(AP-PUNJAB-RING-ROAD-AUTHORITY)",
+  "st_raw": "ST-7013-172.30.41.179(PUNJAB-RING-ROAD-AUTHORITY)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.39.242",
+  "name": "QUEENS-MEDICAL-COLLEGE-CMC-BACKUP",
+  "usid": "5188",
+  "ap_ip": "172.25.39.242",
+  "st_ip": "172.25.39.243",
+  "ap_raw": "AP-5188-172.25.39.242(QUEENS-MEDICAL-COLLEGE-CMC-BACKUP)",
+  "st_raw": "ST-5188-172.25.39.243(QUEENS-MEDICAL-COLLEGE-BACKUP)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.42",
+  "name": "RAFISONS-GARMENTS-INDUSTRY",
+  "usid": "",
+  "ap_ip": "172.20.21.42",
+  "st_ip": "172.20.21.43",
+  "ap_raw": "AP-172.20.21.42(AP-RAFISONS-GARMENTS-INDUSTRY)",
+  "st_raw": "ST-172.20.21.43(ST-RAFISONS-GARMENTS-INDUSTRY)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.90",
+  "name": "RCDP",
+  "usid": "1505",
+  "ap_ip": "172.25.35.90",
+  "st_ip": "172.25.35.91",
+  "ap_raw": "AP-1505-172.25.35.90(AP-RCDP)",
+  "st_raw": "ST-1505-172.25.35.91(AP-RCDP)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.84",
+  "name": "RCDP-PRIMARY",
+  "usid": "1506",
+  "ap_ip": "172.25.35.84",
+  "st_ip": "",
+  "ap_raw": "AP-1506-172.25.35.84(AP-RCDP-PRIMARY)",
+  "st_raw": "",
+  "mode": "ap_only"
+ },
+ {
+  "id": "W:172.25.35.82",
+  "name": "RCDP2",
+  "usid": "1505",
+  "ap_ip": "172.25.35.82",
+  "st_ip": "172.25.35.83",
+  "ap_raw": "AP-1505-Pri-172.25.35.82(AP-RCDP2)",
+  "st_raw": "ST-1505-Pri-172.25.35.83(AP-RCDP2)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.19.226",
+  "name": "Reliance",
+  "usid": "1676",
+  "ap_ip": "172.20.19.226",
+  "st_ip": "172.20.19.227",
+  "ap_raw": "AP-1676-172.20.19.226(AP-Reliance)",
+  "st_raw": "ST-1676-172.20.19.227(AP-Reliance)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.55.90",
+  "name": "RLK-BACKUP",
+  "usid": "2960",
+  "ap_ip": "172.30.55.90",
+  "st_ip": "172.30.55.91",
+  "ap_raw": "172.30.55.90",
+  "st_raw": "ST-2960-172.30.55.91(ST-RLK-BACKUP)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.27.50",
+  "name": "RUDOLF-PAKISTAN-SUNDER",
+  "usid": "",
+  "ap_ip": "172.30.27.50",
+  "st_ip": "172.30.27.51",
+  "ap_raw": "AP-172.30.27.50(AP-RUDOLF-PAKISTAN-SUNDER)",
+  "st_raw": "ST-172.30.27.51(ST-RUDOLF-PAKISTAN)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.50.82",
+  "name": "SA-FURNISHERS",
+  "usid": "3869",
+  "ap_ip": "172.30.50.82",
+  "st_ip": "172.30.50.83",
+  "ap_raw": "AP-3869-172.30.50.82(AP-SA-FURNISHERS)",
+  "st_raw": "ST-3869-172.30.50.83(AP-SA-FURNISHERS)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.27.58",
+  "name": "SETHI-RUBBER",
+  "usid": "",
+  "ap_ip": "172.30.27.58",
+  "st_ip": "172.30.27.59",
+  "ap_raw": "AP-172.30.27.58(AP-SETHI-RUBBER)",
+  "st_raw": "ST-172.30.27.59(ST-SETHI-RUBBER)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.250",
+  "name": "SHABBIR-&-SAGHEER-EDUCATIONAL-SERVICES",
+  "usid": "5482",
+  "ap_ip": "172.20.23.250",
+  "st_ip": "172.20.23.251",
+  "ap_raw": "AP-5482-172.20.23.250(AP-SHABBIR-&-SAGHEER-EDUCATIONAL-SERVICES)",
+  "st_raw": "ST-5482-172.20.23.251(ST-SHABBIR-&-SAGHEER-EDUCATIONAL-SERVICES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.50",
+  "name": "SHAFISONS-ENGINEERING",
+  "usid": "5030",
+  "ap_ip": "172.30.65.50",
+  "st_ip": "172.30.65.51",
+  "ap_raw": "AP-5030-172.30.65.50(AP-SHAFISONS-ENGINEERING)",
+  "st_raw": "ST-5030-172.30.65.51(ST-SHAFISONS-ENGINEERING)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.35.98",
+  "name": "SHUJA-FACTORY",
+  "usid": "4173",
+  "ap_ip": "172.30.35.98",
+  "st_ip": "172.30.35.99",
+  "ap_raw": "AP-4173-172.30.35.98(AP-SHUJA-FACTORY)",
+  "st_raw": "ST-4173-172.30.35.99(AP-SHUJA-FACTORY)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.122",
+  "name": "SIZA-FOOD",
+  "usid": "5114",
+  "ap_ip": "172.25.35.122",
+  "st_ip": "172.25.35.123",
+  "ap_raw": "AP-5114-172.25.35.122(AP-SIZA-FOOD)",
+  "st_raw": "ST-5114-172.25.35.123(ST-SIZA-FOOD)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.122",
+  "name": "SIZA-FOOD-7",
+  "usid": "4907",
+  "ap_ip": "172.30.70.122",
+  "st_ip": "172.30.70.123",
+  "ap_raw": "AP-4907-172.30.70.122(SIZA-FOOD)",
+  "st_raw": "ST-4907-172.30.70.123(SIZA-FOOD-7)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.41.2",
+  "name": "SM-IMRAN-2",
+  "usid": "4244",
+  "ap_ip": "172.30.41.2",
+  "st_ip": "172.30.41.3",
+  "ap_raw": "AP-4244-172.30.41.2(AP-SM-IMRAN-2)",
+  "st_raw": "ST-4244-172.30.41.3(AP-SM-IMRAN-2)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.40.42",
+  "name": "SNL-Coca",
+  "usid": "3622",
+  "ap_ip": "172.30.40.42",
+  "st_ip": "172.30.40.43",
+  "ap_raw": "AP-3622-172.30.40.42(AP-SNL-Coca)",
+  "st_raw": "ST-3622-172.30.40.43(AP-SNL-Coca)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.58",
+  "name": "SOFIZAR",
+  "usid": "4355",
+  "ap_ip": "172.25.35.58",
+  "st_ip": "172.25.35.59",
+  "ap_raw": "AP-4355-172.25.35.58(AP-SOFIZAR)",
+  "st_raw": "ST-4355-172.25.35.59(AP-SOFIZAR)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.39.34",
+  "name": "STRATEGIC-SYSTEMS",
+  "usid": "5854",
+  "ap_ip": "172.25.39.34",
+  "st_ip": "172.25.39.35",
+  "ap_raw": "AP-5854-172.25.39.34(AP-STRATEGIC-SYSTEMS)",
+  "st_raw": "ST-5854-172.25.39.35(ST-STRATEGIC-SYSTEMS)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.39.82",
+  "name": "TARA-INDUSTRIES",
+  "usid": "1810",
+  "ap_ip": "172.25.39.82",
+  "st_ip": "172.25.39.83",
+  "ap_raw": "AP-1810-172.25.39.82(AP- TARA-INDUSTRIES)",
+  "st_raw": "ST-1810-172.25.39.83(ST-TARA-INDUSTRIES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.19.202",
+  "name": "TARA-SUNDAR",
+  "usid": "1810",
+  "ap_ip": "172.20.19.202",
+  "st_ip": "172.20.19.203",
+  "ap_raw": "AP-1810-172.20.19.202(AP-TARA-SUNDAR)",
+  "st_raw": "ST-1810-172.20.19.203(AP-TARA-SUNDAR)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.90",
+  "name": "TECH-VEZOTO",
+  "usid": "2157",
+  "ap_ip": "172.30.70.90",
+  "st_ip": "172.30.70.91",
+  "ap_raw": "AP-2157-172.30.70.90",
+  "st_raw": "ST-4243-172.30.70.91(AP-TECH-VEZOTO)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.20.170",
+  "name": "TechoStaton-AP",
+  "usid": "1594",
+  "ap_ip": "172.20.20.170",
+  "st_ip": "172.20.20.171",
+  "ap_raw": "172.20.20.170 1594-TechoStaton-AP",
+  "st_raw": "ST-1594-172.20.20.171(ST-TechoStaton)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.138",
+  "name": "TEHCNO-PRIME",
+  "usid": "3311",
+  "ap_ip": "172.30.65.138",
+  "st_ip": "172.30.65.139",
+  "ap_raw": "AP-3311-172.30.65.138-(TEHCNO-PRIME)",
+  "st_raw": "ST-3311-172.30.65.139-(TECHNO-PRIME)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.30.50",
+  "name": "THE-VERTICAL-MANAGEMENT-COMPANY-V3",
+  "usid": "X1745",
+  "ap_ip": "172.30.30.50",
+  "st_ip": "172.30.30.51",
+  "ap_raw": "AP-X1745-172.30.30.50(AP-THE-VERTICAL-MANAGEMENT-COMPANY-V3)",
+  "st_raw": "ST-X1745-172.30.30.51(ST-THE-VERTICAL-MANAGEMENT-COMPANY-V3)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.186",
+  "name": "Tulu-e-Subah-PURE-CHEMICAL",
+  "usid": "5209",
+  "ap_ip": "172.20.21.186",
+  "st_ip": "172.20.21.187",
+  "ap_raw": "AP-5209-172.20.21.186(AP-Tulu-e-Subah-PURE-CHEMICAL)",
+  "st_raw": "ST-5209-172.20.21.187(ST-Tulu-e-Subah-PURE-CHEMICAL)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.32.10",
+  "name": "UMAR-FAROOQ",
+  "usid": "5642",
+  "ap_ip": "172.30.32.10",
+  "st_ip": "172.30.32.11",
+  "ap_raw": "AP-5642-172.30.32.10(AP-UMAR-FAROOQ)",
+  "st_raw": "ST-5642-172.30.32.11(ST-UMAR-FAROOQ)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.66",
+  "name": "UMAR-LEEL",
+  "usid": "2331",
+  "ap_ip": "172.30.65.66",
+  "st_ip": "172.30.65.67",
+  "ap_raw": "AP-2331-172.30.65.66(AP-UMAR-LEEL)",
+  "st_raw": "ST-2331-172.30.65.67(AP-UMAR-LEEL)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.65.82",
+  "name": "UPLINK-DUBAITOWN-TO-SHAHKOM",
+  "usid": "",
+  "ap_ip": "172.30.65.82",
+  "st_ip": "172.30.65.83",
+  "ap_raw": "AP-172.30.65.82(AP-UPLINK-DUBAITOWN-TO-SHAHKOM)",
+  "st_raw": "ST-172.30.65.83(ST-UPLINK-DUBAITOWN-TO-SHAHKOM)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.23.2",
+  "name": "UPLINK-SHAHKOM-TO-SUNDER",
+  "usid": "",
+  "ap_ip": "172.20.23.2",
+  "st_ip": "172.20.23.3",
+  "ap_raw": "AP-172.20.23.2(AP-UPLINK-SHAHKOM-TO-SUNDER)",
+  "st_raw": "ST-172.20.23.3(ST-UPLINK-SHAHKON-TO-SUNDER)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.146",
+  "name": "VALUE-STOCK-AND-COMMODITIES",
+  "usid": "5053",
+  "ap_ip": "172.25.35.146",
+  "st_ip": "172.25.35.147",
+  "ap_raw": "AP-5053-172.25.35.146(AP-VALUE-STOCK-AND-COMMODITIES)",
+  "st_raw": "ST-5053-172.25.35.147(ST-VALUE-STOCK)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.41.188",
+  "name": "WALI-AND-COMPANY",
+  "usid": "5841",
+  "ap_ip": "172.30.41.188",
+  "st_ip": "172.30.41.189",
+  "ap_raw": "AP-5841-172.30.41.188(AP-WALI-AND-COMPANY)",
+  "st_raw": "ST-5841-172.30.41.189(ST-WALI-AND-COMPANY)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.75.10",
+  "name": "Waqar-Farm",
+  "usid": "2463",
+  "ap_ip": "172.30.75.10",
+  "st_ip": "172.30.75.11",
+  "ap_raw": "AP-2463-172.30.75.10(AP-Waqar-Farm)",
+  "st_raw": "ST-2463-172.30.75.11(ST-Waqar-Farm)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.24.2",
+  "name": "WATEEN-BECONHOUSE",
+  "usid": "3336",
+  "ap_ip": "172.30.24.2",
+  "st_ip": "172.30.24.3",
+  "ap_raw": "AP-3336-172.30.24.2(AP-WATEEN-BECONHOUSE)",
+  "st_raw": "ST-3336-172.30.24.3(ST-WATEEN-BECONHOUSE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.30.218",
+  "name": "WEBEX-ENTERPRISE",
+  "usid": "",
+  "ap_ip": "172.30.30.218",
+  "st_ip": "172.30.30.219",
+  "ap_raw": "AP-172.30.30.218(AP-WEBEX-ENTERPRISE)",
+  "st_raw": "ST-172.30.30.219(ST-WEBEX-ENTERPRISE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.39.210",
+  "name": "WEJ-SHOES",
+  "usid": "4261",
+  "ap_ip": "172.25.39.210",
+  "st_ip": "172.25.39.211",
+  "ap_raw": "AP-4261-172.25.39.210(AP-WEJ-SHOES)",
+  "st_raw": "ST-4261-172.25.39.211(ST-WEJ-SHOES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.146",
+  "name": "WORLD-WIDE-CABLE",
+  "usid": "5852",
+  "ap_ip": "172.20.21.146",
+  "st_ip": "172.20.21.147",
+  "ap_raw": "AP-5852-172.20.21.146(AP-WORLD-WIDE-CABLE)",
+  "st_raw": "ST-5852-172.20.21.147(ST-WORLD-WIDE-CABLE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.21.66",
+  "name": "WORLD-WIDE-CABLE",
+  "usid": "5808",
+  "ap_ip": "172.20.21.66",
+  "st_ip": "172.20.21.67",
+  "ap_raw": "AP-5808-172.20.21.66(AP-WORLD-WIDE-CABLE)",
+  "st_raw": "ST-5808-172.20.21.67(ST-WORLD-WIDE-CABLE)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.20.20.42",
+  "name": "Z&A-RESTAURANT-Eggspectations",
+  "usid": "5388",
+  "ap_ip": "172.20.20.42",
+  "st_ip": "172.20.20.43",
+  "ap_raw": "AP-5388-172.20.20.42(AP-Z&A-RESTAURANT-Eggspectations)",
+  "st_raw": "ST-5388-172.20.20.43(ST-Z&A-RESTAURANT-Eggspectations)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.50.90",
+  "name": "ZAHRA-TENTS-GM",
+  "usid": "4558",
+  "ap_ip": "172.30.50.90",
+  "st_ip": "172.30.50.91",
+  "ap_raw": "AP-4558-ZahraTents-172.30.50.90(ZAHRA-TENTS-GM)",
+  "st_raw": "ST-4558-172.30.50.91(ZAHRA-TENTS-GM)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.55.146",
+  "name": "ZAHRA-TENTS-MB",
+  "usid": "4491",
+  "ap_ip": "172.30.55.146",
+  "st_ip": "172.30.55.147",
+  "ap_raw": "AP-4491-172.30.55.146(ZAHRA-TENTS-MB)",
+  "st_raw": "ST-4491-172.30.55.147(ZAHRA-TENTS-MB)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.154",
+  "name": "Zameen-Behria",
+  "usid": "1722",
+  "ap_ip": "172.25.35.154",
+  "st_ip": "172.25.35.155",
+  "ap_raw": "AP-1722-172.25.35.154(AP-Zameen-Behria)",
+  "st_raw": "ST-1722-172.25.35.155(AP-Zameen-Behria)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.98",
+  "name": "ZAMEEN-DEVELOPMENTS-CHUNG",
+  "usid": "4969",
+  "ap_ip": "172.25.35.98",
+  "st_ip": "172.25.35.99",
+  "ap_raw": "AP-4969-172.25.35.98(ZAMEEN-DEVELOPMENTS-20M)",
+  "st_raw": "ST-4969-172.25.35.99(ST-ZAMEEN-DEVELOPMENTS-CHUNG)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.42",
+  "name": "Zenith-Sunder",
+  "usid": "",
+  "ap_ip": "172.30.70.42",
+  "st_ip": "172.30.70.43",
+  "ap_raw": "AP-172.30.70.42(AP-Zenith-Sunder)",
+  "st_raw": "ST-172.30.70.43(ST-Zenith-Sunder)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.32.18",
+  "name": "ZETA-ENTERPRISES",
+  "usid": "3935",
+  "ap_ip": "172.30.32.18",
+  "st_ip": "172.30.32.19",
+  "ap_raw": "AP-3935-172.30.32.18(AP-ZETA-ENTERPRISES)",
+  "st_raw": "ST-3935-172.30.32.19(ST-ZETA-ENTERPRISES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.70.10",
+  "name": "ZUBAIR-ALI",
+  "usid": "2398",
+  "ap_ip": "172.30.70.10",
+  "st_ip": "172.30.70.11",
+  "ap_raw": "AP-2398-172.30.70.10(AP-ZUBAIR-ALI)",
+  "st_raw": "ST-2398-172.30.70.11(AP-ZUBAIR-ALI)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.30.25.114",
+  "name": "ZULFIQAR INDUSTRIES",
+  "usid": "4931",
+  "ap_ip": "172.30.25.114",
+  "st_ip": "172.30.25.115",
+  "ap_raw": "AP-4931-172.30.25.114(AP-ZULFIQAR INDUSTRIES)",
+  "st_raw": "ST-4931-172.30.25.115(ST-ZULFIQAR INDUSTRIES)",
+  "mode": "pair"
+ },
+ {
+  "id": "W:172.25.35.34",
+  "name": "ZULFIQAR-INDUSTRIES",
+  "usid": "4645",
+  "ap_ip": "172.25.35.34",
+  "st_ip": "172.25.35.35",
+  "ap_raw": "AP-4645-172.25.35.34(AP-ZULFIQAR-INDUSTRIES)",
+  "st_raw": "ST-4645-ZulfiqarIndustries-172.25.35.35(AP-ZULFIQAR)",
+  "mode": "pair"
+ }
+]
