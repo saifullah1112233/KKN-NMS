@@ -81,6 +81,7 @@ import wave
 import hashlib
 import hmac
 import secrets
+import gzip
 import http.cookies
 from datetime import datetime, timezone, timedelta
 from bs4 import BeautifulSoup
@@ -2039,16 +2040,27 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return True
         return _get_session_user_from_headers(self.headers) is not None
 
-    def _send_json(self, obj, status=200, extra_headers=None):
-        body = json.dumps(obj).encode("utf-8")
+    def _write_maybe_gzip(self, raw_bytes, content_type, status=200, extra_headers=None, cache_control="no-cache, no-store, must-revalidate"):
+        accept = (self.headers.get("Accept-Encoding") or "").lower()
+        use_gzip = ("gzip" in accept) and len(raw_bytes) >= 1024
+        body = gzip.compress(raw_bytes, compresslevel=5) if use_gzip else raw_bytes
         self.send_response(status)
-        self.send_header("Content-type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+        self.send_header("Content-type", content_type)
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(body)))
+        if cache_control:
+            self.send_header("Cache-Control", cache_control)
         if extra_headers:
             for k, v in extra_headers:
                 self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_json(self, obj, status=200, extra_headers=None):
+        raw = json.dumps(obj).encode("utf-8")
+        self._write_maybe_gzip(raw, "application/json; charset=utf-8", status=status, extra_headers=extra_headers)
 
     def _require_auth_or_deny(self, is_api=False):
         if self._is_authenticated():
@@ -2098,14 +2110,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path.startswith("/data.json"):
                 payload_out = dict(latest_data)
                 payload_out["auth_enabled"] = _is_dashboard_auth_enabled()
-                body = json.dumps(payload_out).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-type", "application/json; charset=utf-8")
-                self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-                self.send_header("Pragma", "no-cache")
-                self.send_header("Expires", "0")
-                self.end_headers()
-                self.wfile.write(body)
+                self._write_maybe_gzip(
+                    json.dumps(payload_out).encode("utf-8"),
+                    "application/json; charset=utf-8",
+                    status=200,
+                    extra_headers=[("Pragma", "no-cache"), ("Expires", "0")],
+                )
             elif self.path.startswith("/silence_alarm"):
                 silence_infra_alarm()
                 body = b'{"ok": true}'
@@ -2320,14 +2330,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.send_response(404)
                     self.end_headers()
             else:
-                body = DASHBOARD_SHELL_HTML.encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-type", "text/html; charset=utf-8")
-                self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-                self.send_header("Pragma", "no-cache")
-                self.send_header("Expires", "0")
-                self.end_headers()
-                self.wfile.write(body)
+                self._write_maybe_gzip(
+                    DASHBOARD_SHELL_HTML.encode("utf-8"),
+                    "text/html; charset=utf-8",
+                    status=200,
+                    extra_headers=[("Pragma", "no-cache"), ("Expires", "0")],
+                )
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             pass
 

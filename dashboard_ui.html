@@ -5430,12 +5430,30 @@
     if (inp) { e.preventDefault(); inp.focus(); inp.select(); }
   });
 
+  var _pollInFlight = false;
+  var _pollTimer = null;
+
+  function _scheduleNextPoll(delayMs) {
+    if (_pollTimer) clearTimeout(_pollTimer);
+    _pollTimer = setTimeout(poll, delayMs);
+  }
+
   function poll() {
-    fetch('/data.json', { cache: 'no-store' })
+    if (_pollInFlight) return;
+    _pollInFlight = true;
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timeoutId = ctrl ? setTimeout(function() { ctrl.abort(); }, 20000) : null;
+    var fetchOpts = { cache: 'no-store', credentials: 'same-origin' };
+    if (ctrl) fetchOpts.signal = ctrl.signal;
+
+    fetch('/data.json', fetchOpts)
       .then(function(r) {
         if (r.status === 401) {
           location.replace('/login');
           return null;
+        }
+        if (!r.ok) {
+          throw new Error('HTTP ' + r.status);
         }
         return r.json();
       })
@@ -5486,14 +5504,32 @@
       .catch(function(err) {
         _pollFailStreak++;
         updateLiveConnPill();
-        document.getElementById('stale-warning').style.display = 'flex';
+        // Avoid scary banner on a single Wi-Fi -> mobile-data handoff drop
+        if (_pollFailStreak >= 2) {
+          document.getElementById('stale-warning').style.display = 'flex';
+        }
         if (lastGoodData) safeRender(lastGoodData);
         console.error('Poll failed:', err);
+      })
+      .finally(function() {
+        if (timeoutId) clearTimeout(timeoutId);
+        _pollInFlight = false;
+        // Retry faster during transient reconnects; normal interval otherwise
+        _scheduleNextPoll(_pollFailStreak > 0 ? Math.min(4000, 1500 + _pollFailStreak * 500) : REFRESH_MS);
       });
   }
 
+  // Re-sync immediately when phone switches networks or returns from background
+  window.addEventListener('online', function() {
+    if (!_pollInFlight) poll();
+  });
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden && !_pollInFlight) {
+      poll();
+    }
+  });
+
   poll();
-  setInterval(poll, REFRESH_MS);
   setInterval(updateLiveConnPill, 1000);
 </script>
 </body>
