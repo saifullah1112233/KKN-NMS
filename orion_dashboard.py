@@ -1942,6 +1942,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 else:
                     self.send_response(404)
                     self.end_headers()
+            elif self.path.startswith("/manifest.json"):
+                manifest_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "manifest.json")
+                if os.path.exists(manifest_path):
+                    with open(manifest_path, "rb") as f:
+                        body = f.read()
+                    self.send_response(200)
+                    self.send_header("Content-type", "application/manifest+json; charset=utf-8")
+                    self.send_header("Cache-Control", "max-age=3600")
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+            elif self.path.startswith("/icon.svg"):
+                icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.svg")
+                if os.path.exists(icon_path):
+                    with open(icon_path, "rb") as f:
+                        body = f.read()
+                    self.send_response(200)
+                    self.send_header("Content-type", "image/svg+xml; charset=utf-8")
+                    self.send_header("Cache-Control", "max-age=86400")
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
             else:
                 body = DASHBOARD_SHELL_HTML.encode("utf-8")
                 self.send_response(200)

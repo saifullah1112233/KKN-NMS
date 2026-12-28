@@ -2,6 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17" id="meta-theme-color">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Orion NOC">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
 <title>Orion DOWN Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -552,6 +561,183 @@
     margin-top:12px; background:var(--card); border:1px solid var(--accent-border);
     border-radius:11px; padding:12px 14px; animation:fadeSlide .18s var(--ease-out);
   }
+
+  /* ---- Phase 2: Live Connection Status Pill & Visual Polish ---- */
+  .live-conn-pill {
+    display:inline-flex; align-items:center; gap:6px;
+    padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700;
+    font-family:var(--font-mono); letter-spacing:.01em;
+    border:1px solid rgba(34,197,94,.35); background:rgba(34,197,94,.12); color:var(--ok-text);
+    white-space:nowrap; transition:all .2s var(--ease-out);
+  }
+  .live-conn-pill .conn-dot {
+    width:6px; height:6px; border-radius:50%; background:#22c55e; flex-shrink:0;
+    box-shadow:0 0 0 2px rgba(34,197,94,.22);
+  }
+  .live-conn-pill.warn {
+    border-color:rgba(245,158,11,.42); background:rgba(245,158,11,.13); color:#fbbf24;
+  }
+  .live-conn-pill.warn .conn-dot { background:#f59e0b; box-shadow:0 0 0 2px rgba(245,158,11,.24); }
+  .live-conn-pill.err {
+    border-color:rgba(239,68,68,.48); background:rgba(239,68,68,.15); color:#fca5a5;
+  }
+  .live-conn-pill.err .conn-dot { background:#ef4444; box-shadow:0 0 0 2px rgba(239,68,68,.28); animation:livePulse 1.3s ease-in-out infinite; }
+  .toolbar {
+    position:sticky; top:0; z-index:40;
+    background:rgba(11,15,23,.86);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    padding:8px 0 10px;
+  }
+  body.light .toolbar { background:rgba(244,246,251,.88); }
+  .summary .tile {
+    cursor:pointer; transition:transform .16s var(--ease-out), border-color .16s var(--ease-out), box-shadow .16s var(--ease-out);
+  }
+  .summary .tile:hover { transform:translateY(-2px); border-color:var(--accent-border); box-shadow:var(--shadow); }
+  .card, .item { transition:border-color .16s var(--ease-out), background .16s var(--ease-out), transform .16s var(--ease-out); }
+  .search:focus { border-color:var(--accent) !important; box-shadow:0 0 0 3px var(--accent-bg); outline:none; }
+  .kbd-hint {
+    position:absolute; right:10px; top:50%; transform:translateY(-50%);
+    font-family:var(--font-mono); font-size:10.5px; font-weight:700;
+    color:var(--subtitle); border:1px solid var(--border); background:var(--card);
+    border-radius:5px; padding:1px 5px; pointer-events:none; opacity:.75;
+  }
+
+  /* ---- Phase 1: Mobile Bottom Navigation Bar (hidden on desktop) ---- */
+  .mobile-bottom-nav {
+    display:none; position:fixed; left:0; right:0; bottom:0; z-index:900;
+    background:rgba(11,15,23,.94); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border-top:1px solid var(--border);
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    justify-content:space-around; align-items:stretch; gap:2px;
+    box-shadow:0 -6px 24px rgba(0,0,0,.35);
+  }
+  body.light .mobile-bottom-nav { background:rgba(255,255,255,.95); box-shadow:0 -4px 18px rgba(15,23,42,.08); }
+  .mob-nav-btn {
+    position:relative; flex:1; min-width:0; min-height:46px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    background:transparent; border:1px solid transparent; border-radius:10px;
+    color:var(--subtitle); font-family:inherit; font-size:10px; font-weight:700;
+    padding:4px 2px; cursor:pointer; -webkit-tap-highlight-color:transparent;
+    transition:color .15s, background .15s, border-color .15s;
+  }
+  .mob-nav-btn svg { width:17px; height:17px; }
+  .mob-nav-btn span.mob-lbl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .mob-nav-btn.active { color:var(--accent); background:var(--accent-bg); border-color:var(--accent-border); }
+  .mob-nav-btn.active-down { color:#f87171; background:rgba(239,68,68,.13); border-color:rgba(239,68,68,.38); }
+  .mob-nav-badge {
+    position:absolute; top:3px; right:calc(50% - 19px);
+    min-width:15px; height:15px; padding:0 4px; border-radius:999px;
+    background:#ef4444; color:#fff; font-size:9.5px; font-weight:800; line-height:15px;
+    text-align:center; font-family:var(--font-mono);
+  }
+  .mob-nav-badge.warn { background:#f59e0b; color:#0b0f17; }
+
+  /* ---- Responsive Table Wrappers ---- */
+  table { max-width:100%; }
+  .hist-list, .cacti-table-wrap, .infra-table-wrap, .exp-port-wrap { -webkit-overflow-scrolling:touch; }
+
+  /* ---- Tablet & Mobile Breakpoints ---- */
+  @media (max-width: 960px) {
+    body { padding:14px 16px; }
+    .topbar { flex-wrap:wrap; align-items:flex-start; gap:10px; }
+    .top-actions { flex-wrap:wrap; gap:6px; width:100%; }
+    .cacti-tree-cards { grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)) !important; }
+  }
+
+  @media (max-width: 768px) {
+    body {
+      padding:12px 12px calc(78px + env(safe-area-inset-bottom, 0px));
+    }
+    .topbar {
+      flex-direction:row; align-items:center; justify-content:space-between;
+      gap:8px; margin-bottom:10px;
+    }
+    .topbar > div:first-child { min-width:0; flex:1; }
+    .brand-row { gap:7px; flex-wrap:wrap; }
+    h1 { font-size:15.5px; line-height:1.25; }
+    .subtitle { font-size:11px; padding-left:0; margin-top:2px; }
+    /* Desktop view buttons move into the fixed bottom bar on mobile */
+    .top-actions { width:auto; flex-wrap:nowrap; gap:6px; }
+    .top-actions .nav-switch-btn { display:none !important; }
+    .theme-toggle { padding:7px 10px; min-height:38px; font-size:11.5px; }
+    .mobile-bottom-nav { display:flex; }
+    .kbd-hint { display:none; }
+
+    /* Toolbar stacks cleanly with finger-friendly controls */
+    .toolbar {
+      flex-wrap:wrap; gap:7px; padding:6px 0 8px;
+      background:var(--bg);
+    }
+    .search-wrap { flex:1 1 100%; min-width:100% !important; }
+    .search { min-height:42px; font-size:13.5px !important; }
+    .tool-btn, .toolbar select, .toolbar a.tool-btn {
+      min-height:40px; padding:8px 11px; font-size:12px; flex:1 1 auto; justify-content:center;
+    }
+    #infra-switch-select { max-width:none !important; flex:1 1 100%; }
+
+    /* Horizontally scrollable filter chip rows */
+    .exp-cat-bar, .pop-chips {
+      flex-wrap:nowrap !important; overflow-x:auto; -webkit-overflow-scrolling:touch;
+      padding-bottom:6px; scrollbar-width:none;
+    }
+    .exp-cat-bar::-webkit-scrollbar, .pop-chips::-webkit-scrollbar { display:none; }
+    .exp-cat-bar > *, .pop-chips > * { flex-shrink:0; min-height:34px; }
+
+    /* Compact 2-column KPI / summary grids */
+    .summary { display:grid !important; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+    .cacti-tree-cards { grid-template-columns:repeat(2, minmax(0, 1fr)) !important; gap:8px !important; }
+    .summary .tile { padding:10px 11px; }
+
+    /* Infra / Sync / Banner stacking */
+    .infra-banner { flex-direction:column; align-items:stretch; gap:8px; padding:10px 12px; }
+    .silence-btn { width:100%; min-height:42px; }
+    .sync-bar-top { flex-direction:column; align-items:stretch; gap:8px; }
+    .sync-bar-actions { display:flex; flex-wrap:wrap; gap:6px; }
+    .sync-bar-actions .btn { flex:1 1 auto; min-height:38px; }
+
+    /* Cards & Items easier to scan/tap */
+    .item, .card { padding:11px 12px; }
+    .item-actions, .item-top { flex-wrap:wrap; gap:6px; }
+    .exp-layout { grid-template-columns:1fr !important; gap:10px !important; }
+    .exp-sidebar { max-height:240px !important; overflow-y:auto; }
+
+    /* Scrollable tables inside views */
+    #main-dashboard-view, #explorer-view, #olt-view, #wireless-view, #infra-view, #cacti-view {
+      overflow-x:hidden;
+    }
+    #olt-page-body, #wl-page-body, #infra-page-body, #cacti-content, #exp-port-panel {
+      overflow-x:auto; -webkit-overflow-scrolling:touch;
+    }
+
+    /* Slide-up Bottom Sheet Modals on Mobile */
+    .overlay {
+      align-items:flex-end !important; padding:0 !important;
+    }
+    .modal {
+      width:100% !important; max-width:100% !important;
+      max-height:88vh !important; overflow-y:auto !important;
+      border-radius:18px 18px 0 0 !important;
+      padding:16px 14px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+      margin:0 !important;
+      animation:sheetUp .22s var(--ease-out) !important;
+    }
+    .modal .btns { flex-wrap:wrap; gap:8px; }
+    .modal .btns .btn { flex:1 1 auto; min-height:42px; justify-content:center; }
+    .footer { margin-bottom:10px; font-size:10.5px; text-align:center; }
+  }
+
+  @media (max-width: 480px) {
+    h1 { font-size:14.5px; }
+    .live-conn-pill { font-size:10px; padding:2px 7px; }
+    .summary { gap:6px; }
+    .cacti-tree-cards { gap:6px !important; }
+    .mob-nav-btn { font-size:9.5px; }
+  }
+
+  @keyframes sheetUp {
+    from { opacity:0; transform:translateY(28px); }
+    to { opacity:1; transform:translateY(0); }
+  }
 </style>
 </head>
 <body>
@@ -560,6 +746,7 @@
     <div class="brand-row">
       <span class="live-dot" id="brand-dot"></span>
       <h1 id="page-heading">Orion — DOWN Items Only</h1>
+      <span class="live-conn-pill" id="live-conn-pill" title="Live connection status with Orion backend"><span class="conn-dot"></span><span id="live-conn-text">Connecting...</span></span>
     </div>
     <div class="subtitle" id="subtitle">Connecting...</div>
   </div>
@@ -585,6 +772,7 @@
   <div class="search-wrap">
     <span class="search-ico" id="search-ico"></span>
     <input class="search" id="search" placeholder="Search by name, POP, OLT, Wireless client, IP, or map (e.g. 'lhe jain')..." oninput="onSearch()">
+    <span class="kbd-hint">/</span>
   </div>
   <button class="tool-btn" id="wa-btn" onclick="openWhatsAppModal()"></button>
   <button class="tool-btn" id="sync-mode-btn" onclick="toggleSyncMode()"></button>
@@ -875,6 +1063,34 @@
   </div>
 </div>
 <div class="footer">CORE1 &middot; DR&amp;IQ RING &middot; GR-RING &middot; GPON OLT (U2000)</div>
+<nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobile Navigation">
+  <button class="mob-nav-btn active-down" id="mob-nav-down" onclick="goHomeView()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span class="mob-lbl">Downs</span>
+    <span class="mob-nav-badge" id="mob-badge-down" style="display:none;">0</span>
+  </button>
+  <button class="mob-nav-btn" id="mob-nav-infra" onclick="toggleInfraView(true)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+    <span class="mob-lbl">INFRA</span>
+  </button>
+  <button class="mob-nav-btn" id="mob-nav-wl" onclick="toggleWirelessView(true)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+    <span class="mob-lbl">Wireless</span>
+  </button>
+  <button class="mob-nav-btn" id="mob-nav-olt" onclick="toggleOltView(true)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+    <span class="mob-lbl">OLT</span>
+  </button>
+  <button class="mob-nav-btn" id="mob-nav-cacti" onclick="toggleCactiView(true)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    <span class="mob-lbl">Cacti</span>
+    <span class="mob-nav-badge warn" id="mob-badge-cacti" style="display:none;">0</span>
+  </button>
+  <button class="mob-nav-btn" id="mob-nav-exp" onclick="toggleExplorerView(true)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <span class="mob-lbl">POPs</span>
+  </button>
+</nav>
 <script>
   var REFRESH_MS = __REFRESH_MS__;
   var PAGE_BUILD_ID = "__BUILD_ID__";
@@ -3183,6 +3399,70 @@
     if (dot) {
       dot.style.background = INFRA_OPEN ? '#a855f7' : (WIRELESS_OPEN ? '#06b6d4' : (OLT_OPEN ? '#10b981' : (CACTI_OPEN ? '#f59e0b' : (EXPLORER_OPEN ? '#3b82f6' : '#ef4444'))));
     }
+    syncMobileBottomNav();
+  }
+
+  function goHomeView() {
+    EXPLORER_OPEN = false;
+    CACTI_OPEN = false;
+    OLT_OPEN = false;
+    WIRELESS_OPEN = false;
+    INFRA_OPEN = false;
+    _syncPageVisibility();
+    updateExplorerNavBtn();
+    if (pendingData && !userBusy()) {
+      var d = pendingData; pendingData = null; render(d);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function syncMobileBottomNav() {
+    var anySub = EXPLORER_OPEN || CACTI_OPEN || OLT_OPEN || WIRELESS_OPEN || INFRA_OPEN;
+    var mapIds = [
+      ['mob-nav-down', !anySub, 'active-down'],
+      ['mob-nav-infra', INFRA_OPEN, 'active'],
+      ['mob-nav-wl', WIRELESS_OPEN, 'active'],
+      ['mob-nav-olt', OLT_OPEN, 'active'],
+      ['mob-nav-cacti', CACTI_OPEN, 'active'],
+      ['mob-nav-exp', EXPLORER_OPEN, 'active']
+    ];
+    mapIds.forEach(function(item) {
+      var el = document.getElementById(item[0]);
+      if (!el) return;
+      el.classList.remove('active', 'active-down');
+      if (item[1]) el.classList.add(item[2]);
+    });
+    var dBadge = document.getElementById('mob-badge-down');
+    if (dBadge && lastGoodData) {
+      var dn = 0;
+      if (lastGoodData.maps && typeof lastGoodData.maps === 'object') {
+        Object.keys(lastGoodData.maps).forEach(function(m) {
+          var arr = lastGoodData.maps[m];
+          if (Array.isArray(arr)) dn += arr.filter(function(it) { return it && it.status !== 'ignored'; }).length;
+        });
+      }
+      if (lastGoodData.olt_summary && Array.isArray(lastGoodData.olt_summary.down_items)) {
+        dn += lastGoodData.olt_summary.down_items.filter(function(it) { return it && it.status !== 'ignored'; }).length;
+      }
+      if (lastGoodData.wireless_summary && Array.isArray(lastGoodData.wireless_summary.down_items)) {
+        dn += lastGoodData.wireless_summary.down_items.filter(function(it) { return it && it.status !== 'ignored'; }).length;
+      }
+      if (dn > 0) { dBadge.style.display = 'inline-block'; dBadge.textContent = dn > 99 ? '99+' : String(dn); }
+      else { dBadge.style.display = 'none'; }
+    }
+    var cBadge = document.getElementById('mob-badge-cacti');
+    if (cBadge) {
+      var fc = 0, cc = 0;
+      if (CACTI_DATA && CACTI_DATA.ok) { fc = CACTI_DATA.fluctuating_count || 0; cc = CACTI_DATA.critical_count || 0; }
+      else if (lastGoodData && lastGoodData.cacti_summary) { fc = lastGoodData.cacti_summary.fluctuating_count || 0; cc = lastGoodData.cacti_summary.critical_count || 0; }
+      if (fc > 0) {
+        cBadge.style.display = 'inline-block';
+        cBadge.textContent = fc > 99 ? '99+' : String(fc);
+        cBadge.classList.toggle('warn', cc === 0);
+      } else {
+        cBadge.style.display = 'none';
+      }
+    }
   }
 
   function _syncPageVisibility() {
@@ -5101,6 +5381,53 @@
   })();
 
   var lastGoodData = null;
+  var _lastPollOkTs = 0;
+  var _pollFailStreak = 0;
+
+  function _updateMetaThemeColor() {
+    var m = document.getElementById('meta-theme-color');
+    if (m) m.setAttribute('content', document.body.classList.contains('light') ? '#f4f6fb' : '#0b0f17');
+  }
+
+  function updateLiveConnPill() {
+    var pill = document.getElementById('live-conn-pill');
+    var txt = document.getElementById('live-conn-text');
+    if (!pill || !txt) return;
+    _updateMetaThemeColor();
+    pill.classList.remove('warn', 'err');
+    if (_pollFailStreak >= 2) {
+      pill.classList.add('err');
+      txt.textContent = 'Offline';
+      return;
+    }
+    if (_pollFailStreak === 1) {
+      pill.classList.add('warn');
+      txt.textContent = 'Reconnecting...';
+      return;
+    }
+    if (!_lastPollOkTs) {
+      txt.textContent = 'Connecting...';
+      return;
+    }
+    var age = Math.max(0, Math.floor((Date.now() - _lastPollOkTs) / 1000));
+    if (age > 20) pill.classList.add('warn');
+    txt.textContent = 'Live · ' + age + 's ago';
+  }
+
+  // Quick keyboard shortcut: press "/" outside inputs to focus the active view's search box
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    var targetId = INFRA_OPEN ? 'infra-search'
+      : WIRELESS_OPEN ? 'wl-search'
+      : OLT_OPEN ? 'olt-search'
+      : CACTI_OPEN ? 'cacti-search'
+      : EXPLORER_OPEN ? 'exp-search'
+      : 'search';
+    var inp = document.getElementById(targetId);
+    if (inp) { e.preventDefault(); inp.focus(); inp.select(); }
+  });
 
   function poll() {
     fetch('/data.json', { cache: 'no-store' })
@@ -5111,6 +5438,10 @@
           return;
         }
         lastGoodData = data;
+        _lastPollOkTs = Date.now();
+        _pollFailStreak = 0;
+        updateLiveConnPill();
+        syncMobileBottomNav();
         document.getElementById('stale-warning').style.display = 'none';
         var cs = data.cacti_summary;
         if (CACTI_DATA && cs && cs.checked_epoch && cs.checked_epoch !== CACTI_DATA.checked_epoch && !CACTI_LOADING) {
@@ -5143,6 +5474,8 @@
         safeRender(data);
       })
       .catch(function(err) {
+        _pollFailStreak++;
+        updateLiveConnPill();
         document.getElementById('stale-warning').style.display = 'flex';
         if (lastGoodData) safeRender(lastGoodData);
         console.error('Poll failed:', err);
@@ -5151,6 +5484,7 @@
 
   poll();
   setInterval(poll, REFRESH_MS);
+  setInterval(updateLiveConnPill, 1000);
 </script>
 </body>
 </html>
