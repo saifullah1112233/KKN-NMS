@@ -78,6 +78,10 @@ import paramiko
 import struct
 import math
 import wave
+import hashlib
+import hmac
+import secrets
+import http.cookies
 from datetime import datetime, timezone, timedelta
 from bs4 import BeautifulSoup
 
@@ -90,6 +94,7 @@ except ImportError:
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 CREDENTIALS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "orion_credentials.txt")
+DASHBOARD_CREDENTIALS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard_credentials.txt")
 STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "orion_dashboard_state.json")
 HISTORY_ARCHIVE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "up_history_archive.json")
 SYSLOG_CREDENTIALS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "syslog_credentials.txt")
@@ -1743,11 +1748,357 @@ _load_component_module("infra_ports.py")
 
 # ---------- local web server ----------
 
+# ---------- Dashboard Web Login Auth (dashboard_credentials.txt) ----------
+_DASHBOARD_SESSION_COOKIE = "orion_session"
+_DASHBOARD_SESSION_TTL = 30 * 24 * 3600   # 30 days (mobile PWA friendly)
+_DASHBOARD_PBKDF2_ITERS = 260000
+_auth_lock = threading.Lock()
+_auth_sessions = {}       # token -> {"user": str, "expires": float}
+_auth_failures = {}       # ip -> [ts, ...]
+_AUTH_MAX_FAILS = 5
+_AUTH_LOCK_WINDOW = 60    # seconds
+
+
+def _hash_dashboard_password(password, salt_hex=None):
+    salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _DASHBOARD_PBKDF2_ITERS)
+    return f"pbkdf2_sha256${_DASHBOARD_PBKDF2_ITERS}${salt.hex()}${dk.hex()}"
+
+
+def _verify_dashboard_password_hash(password, stored_hash):
+    try:
+        algo, iters_s, salt_hex, expected_hex = stored_hash.split("$", 3)
+        if algo != "pbkdf2_sha256":
+            return False
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), int(iters_s))
+        return hmac.compare_digest(dk.hex(), expected_hex)
+    except Exception:
+        return False
+
+
+def _load_dashboard_auth_config():
+    if not os.path.exists(DASHBOARD_CREDENTIALS_FILE):
+        return None
+    creds = {}
+    try:
+        with open(DASHBOARD_CREDENTIALS_FILE, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                creds[k.strip().lower()] = v.strip()
+    except Exception:
+        return None
+    user = creds.get("username", "").strip()
+    pw_hash = creds.get("password_hash", "").strip()
+    pw_plain = creds.get("password", "").strip()
+    if user and (pw_hash or pw_plain):
+        return {"username": user, "password_hash": pw_hash, "password": pw_plain}
+    return None
+
+
+def _is_dashboard_auth_enabled():
+    return _load_dashboard_auth_config() is not None
+
+
+def _verify_dashboard_credentials(username, password):
+    cfg = _load_dashboard_auth_config()
+    if not cfg:
+        return True
+    u_ok = hmac.compare_digest((username or "").strip(), cfg["username"])
+    if cfg["password_hash"]:
+        p_ok = _verify_dashboard_password_hash(password or "", cfg["password_hash"])
+    else:
+        p_ok = hmac.compare_digest(password or "", cfg["password"])
+    return bool(u_ok and p_ok)
+
+
+def _create_dashboard_session(username):
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    with _auth_lock:
+        # Opportunistically prune expired sessions
+        for k in [t for t, v in _auth_sessions.items() if v["expires"] < now]:
+            _auth_sessions.pop(k, None)
+        _auth_sessions[token] = {"user": username, "expires": now + _DASHBOARD_SESSION_TTL}
+    return token
+
+
+def _get_session_user_from_headers(headers):
+    cookie_hdr = headers.get("Cookie") or ""
+    if not cookie_hdr:
+        return None
+    jar = http.cookies.SimpleCookie()
+    try:
+        jar.load(cookie_hdr)
+    except Exception:
+        return None
+    m = jar.get(_DASHBOARD_SESSION_COOKIE)
+    if not m or not m.value:
+        return None
+    token = m.value
+    now = time.time()
+    with _auth_lock:
+        sess = _auth_sessions.get(token)
+        if not sess:
+            return None
+        if sess["expires"] < now:
+            _auth_sessions.pop(token, None)
+            return None
+        return sess["user"]
+
+
+def _revoke_session_from_headers(headers):
+    cookie_hdr = headers.get("Cookie") or ""
+    if not cookie_hdr:
+        return
+    jar = http.cookies.SimpleCookie()
+    try:
+        jar.load(cookie_hdr)
+    except Exception:
+        return
+    m = jar.get(_DASHBOARD_SESSION_COOKIE)
+    if m and m.value:
+        with _auth_lock:
+            _auth_sessions.pop(m.value, None)
+
+
+def _check_auth_rate_limit(client_ip):
+    now = time.time()
+    with _auth_lock:
+        recent = [ts for ts in _auth_failures.get(client_ip, []) if now - ts < _AUTH_LOCK_WINDOW]
+        _auth_failures[client_ip] = recent
+        if len(recent) >= _AUTH_MAX_FAILS:
+            return max(1, int(_AUTH_LOCK_WINDOW - (now - recent[0])))
+        return 0
+
+
+def _record_auth_failure(client_ip):
+    now = time.time()
+    with _auth_lock:
+        recent = [ts for ts in _auth_failures.get(client_ip, []) if now - ts < _AUTH_LOCK_WINDOW]
+        recent.append(now)
+        _auth_failures[client_ip] = recent
+
+
+def _clear_auth_failures(client_ip):
+    with _auth_lock:
+        _auth_failures.pop(client_ip, None)
+
+
+def set_dashboard_auth_interactive():
+    print("=== Set Orion Dashboard Login Credentials ===")
+    while True:
+        user = input("New dashboard username: ").strip()
+        if user:
+            break
+        print("Username khali nahi ho sakta.")
+    while True:
+        p1 = getpass.getpass("New dashboard password (min 6 chars): ")
+        if len(p1) < 6:
+            print("Password kam az kam 6 characters ka rakhein.")
+            continue
+        p2 = getpass.getpass("Confirm password: ")
+        if p1 != p2:
+            print("Passwords match nahi kiye, dobara try karein.")
+            continue
+        break
+    pw_hash = _hash_dashboard_password(p1)
+    with open(DASHBOARD_CREDENTIALS_FILE, "w", encoding="utf-8") as f:
+        f.write("# Orion Dashboard web login (auto-ignored by .gitignore)\n")
+        f.write(f"username={user}\n")
+        f.write(f"password_hash={pw_hash}\n")
+    print(f"\n[OK] Saved salted PBKDF2 hash to: {os.path.basename(DASHBOARD_CREDENTIALS_FILE)} (user: {user})")
+    print("Agar dashboard pehle se chal raha hai to usay restart kar dein (password turant apply ho jayega).")
+
+
+DASHBOARD_LOGIN_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<title>Sign In — Orion NOC Dashboard</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 20px; background: radial-gradient(circle at top, #132035 0%, #0b0f17 62%);
+    color: #eef2f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  .card {
+    width: 100%; max-width: 390px; background: rgba(18, 24, 36, 0.96);
+    border: 1px solid #222c3c; border-radius: 16px; padding: 28px 24px 24px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%; background: #ef4444;
+    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.18); flex-shrink: 0;
+  }
+  h1 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+  .sub { color: #8a96ab; font-size: 12.5px; margin: 0 0 22px 20px; }
+  label { display: block; font-size: 11.5px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .field { margin-bottom: 14px; position: relative; }
+  input {
+    width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid #2b374b;
+    background: #0e141f; color: #eef2f9; font-size: 14px; font-family: inherit;
+    min-height: 44px; transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); }
+  .pw-wrap input { padding-right: 54px; }
+  .toggle-pw {
+    position: absolute; right: 8px; bottom: 8px; height: 28px; padding: 0 8px;
+    border: 1px solid #2b374b; background: #161d2b; color: #94a3b8;
+    border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .err {
+    display: none; margin: 0 0 14px; padding: 10px 12px; border-radius: 9px;
+    background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.42);
+    color: #fca5a5; font-size: 12.5px; font-weight: 600;
+  }
+  button[type="submit"] {
+    width: 100%; min-height: 46px; border: none; border-radius: 10px;
+    background: linear-gradient(135deg, #2563eb, #3b82f6); color: #fff;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35); transition: opacity 0.15s, transform 0.1s;
+  }
+  button[type="submit"]:active { transform: scale(0.99); }
+  button[type="submit"]:disabled { opacity: 0.6; cursor: wait; }
+  .foot { margin-top: 16px; text-align: center; font-size: 11px; color: #58637a; }
+</style>
+</head>
+<body>
+  <form class="card" id="login-form" autocomplete="on">
+    <div class="brand"><span class="dot"></span><h1>Orion NOC Dashboard</h1></div>
+    <p class="sub">Authorized NOC access only</p>
+    <div class="err" id="err-box"></div>
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" autofocus required placeholder="Enter username">
+    </div>
+    <div class="field pw-wrap">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter password">
+      <button type="button" class="toggle-pw" id="toggle-pw">Show</button>
+    </div>
+    <button type="submit" id="submit-btn">Sign In</button>
+    <div class="foot">Protected by session authentication &middot; PBKDF2-SHA256</div>
+  </form>
+  <script>
+    const form = document.getElementById('login-form');
+    const errBox = document.getElementById('err-box');
+    const btn = document.getElementById('submit-btn');
+    const pw = document.getElementById('password');
+    document.getElementById('toggle-pw').addEventListener('click', (e) => {
+      const show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      e.target.textContent = show ? 'Hide' : 'Show';
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errBox.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('username').value.trim(),
+            password: pw.value
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          location.replace('/');
+          return;
+        }
+        errBox.textContent = data.error || 'Invalid username or password';
+        errBox.style.display = 'block';
+      } catch (err) {
+        errBox.textContent = 'Server unreachable. Please try again.';
+        errBox.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    });
+  </script>
+</body>
+</html>
+"""
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
+    def _is_authenticated(self):
+        if not _is_dashboard_auth_enabled():
+            return True
+        return _get_session_user_from_headers(self.headers) is not None
+
+    def _send_json(self, obj, status=200, extra_headers=None):
+        body = json.dumps(obj).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _require_auth_or_deny(self, is_api=False):
+        if self._is_authenticated():
+            return True
+        if is_api:
+            self._send_json({"ok": False, "error": "Authentication required", "auth_required": True}, status=401)
+        else:
+            self.send_response(302)
+            self.send_header("Location", "/login")
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            self.end_headers()
+        return False
+
     def do_GET(self):
         try:
+            path_only = urllib.parse.urlparse(self.path).path
+            if path_only == "/login":
+                if _is_dashboard_auth_enabled() and self._is_authenticated():
+                    self.send_response(302)
+                    self.send_header("Location", "/")
+                    self.end_headers()
+                    return
+                body = DASHBOARD_LOGIN_HTML.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if path_only == "/logout":
+                _revoke_session_from_headers(self.headers)
+                self.send_response(302)
+                self.send_header("Set-Cookie", f"{_DASHBOARD_SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0")
+                self.send_header("Location", "/login")
+                self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+                self.end_headers()
+                return
+            if path_only in ("/manifest.json", "/icon.svg"):
+                pass  # Public for PWA icons / home screen
+            elif path_only.startswith("/api/") or path_only in ("/data.json", "/silence_alarm", "/clear_history", "/check_signal"):
+                if not self._require_auth_or_deny(is_api=True):
+                    return
+            else:
+                if not self._require_auth_or_deny(is_api=False):
+                    return
+
             if self.path.startswith("/data.json"):
-                body = json.dumps(latest_data).encode("utf-8")
+                payload_out = dict(latest_data)
+                payload_out["auth_enabled"] = _is_dashboard_auth_enabled()
+                body = json.dumps(payload_out).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-type", "application/json; charset=utf-8")
                 self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
@@ -1982,6 +2333,41 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            path_only = urllib.parse.urlparse(self.path).path
+            if path_only == "/api/login":
+                client_ip = self.client_address[0] if self.client_address else "unknown"
+                wait_s = _check_auth_rate_limit(client_ip)
+                if wait_s > 0:
+                    self._send_json({"ok": False, "error": f"Too many failed attempts. Wait {wait_s}s and try again."}, status=429)
+                    return
+                length = int(self.headers.get("Content-Length") or 0)
+                if length > 4096:
+                    self._send_json({"ok": False, "error": "Payload too large"}, status=400)
+                    return
+                payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                user = (payload.get("username") or "").strip()
+                pw = payload.get("password") or ""
+                if not _is_dashboard_auth_enabled():
+                    self._send_json({"ok": True, "auth_enabled": False})
+                    return
+                if _verify_dashboard_credentials(user, pw):
+                    _clear_auth_failures(client_ip)
+                    token = _create_dashboard_session(user)
+                    cookie = f"{_DASHBOARD_SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={_DASHBOARD_SESSION_TTL}"
+                    self._send_json({"ok": True, "username": user}, status=200, extra_headers=[("Set-Cookie", cookie)])
+                else:
+                    _record_auth_failure(client_ip)
+                    time.sleep(0.35)
+                    self._send_json({"ok": False, "error": "Invalid username or password"}, status=401)
+                return
+            if path_only == "/logout" or path_only == "/api/logout":
+                _revoke_session_from_headers(self.headers)
+                cookie = f"{_DASHBOARD_SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+                self._send_json({"ok": True}, status=200, extra_headers=[("Set-Cookie", cookie)])
+                return
+            if not self._require_auth_or_deny(is_api=True):
+                return
+
             if self.path.startswith("/set_note"):
                 length = int(self.headers.get("Content-Length") or 0)
                 if length > 20000:
@@ -2112,7 +2498,16 @@ class QuietThreadingHTTPServer(http.server.ThreadingHTTPServer):
 
 def main():
     global web_session, swis_session
+    if "--set-auth" in sys.argv:
+        set_dashboard_auth_interactive()
+        return
+
     print("=== Orion DOWN-Only Dashboard (v2 - SWIS) ===")
+    auth_cfg = _load_dashboard_auth_config()
+    if auth_cfg:
+        print(f"Web login protection: ENABLED (user: {auth_cfg['username']})")
+    else:
+        print("Web login protection: OFF (enable with: python orion_dashboard.py --set-auth)")
 
     # Single-instance check: port sabse pehle bind karo. Agar dashboard pehle se
     # chal raha hai to ye copy yahin band ho jaye (na polling, na alarm).

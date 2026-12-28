@@ -757,6 +757,7 @@
     <button class="nav-switch-btn" id="cacti-nav-btn" onclick="toggleCactiView()"></button>
     <button class="nav-switch-btn" id="explorer-nav-btn" onclick="toggleExplorerView()"></button>
     <button class="theme-toggle" id="theme-btn" onclick="toggleTheme()"></button>
+    <a class="theme-toggle" id="logout-btn" href="/logout" style="display:none;text-decoration:none;" title="Sign out of Orion Dashboard">Logout</a>
   </div>
 </div>
 <div class="infra-banner" id="infra-banner">
@@ -5431,8 +5432,17 @@
 
   function poll() {
     fetch('/data.json', { cache: 'no-store' })
-      .then(function(r) { return r.json(); })
+      .then(function(r) {
+        if (r.status === 401) {
+          location.replace('/login');
+          return null;
+        }
+        return r.json();
+      })
       .then(function(data) {
+        if (!data) return;
+        var loBtn = document.getElementById('logout-btn');
+        if (loBtn) loBtn.style.display = data.auth_enabled ? 'inline-flex' : 'none';
         if (data.build_id && PAGE_BUILD_ID && data.build_id !== PAGE_BUILD_ID) {
           location.reload(true);
           return;
