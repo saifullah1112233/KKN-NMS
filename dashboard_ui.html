@@ -553,13 +553,39 @@
   .imap-rx-pill rect { rx:6; ry:6; }
   .imap-rx-pill text { font-family:var(--font-mono); font-size:9.5px; font-weight:700; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
   .infra-map-tooltip {
-    position:fixed; z-index:250; pointer-events:none; display:none; min-width:360px; max-width:620px; max-height:78vh; overflow:hidden;
+    position:fixed; z-index:250; pointer-events:none; display:none; min-width:280px; max-width:min(460px, 90vw); max-height:62vh; overflow-y:auto;
     background:var(--card); color:var(--text); border:1px solid var(--accent);
     border-radius:10px; padding:10px 13px; box-shadow:0 14px 36px rgba(0,0,0,.55); font-size:11.5px;
   }
+  .infra-sheet-backdrop { display:none; }
   .infra-detail-drawer {
     margin-top:12px; background:var(--card); border:1px solid var(--accent-border);
     border-radius:11px; padding:12px 14px; animation:fadeSlide .18s var(--ease-out);
+  }
+  .infra-sheet-handle { display:none; }
+  @media (hover: none), (max-width: 768px) {
+    .infra-map-tooltip { display:none !important; }
+  }
+  @media (max-width: 768px) {
+    .infra-map-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    .infra-svg { min-width:980px; height:auto; display:block; }
+    .infra-sheet-backdrop {
+      display:block; position:fixed; inset:0; z-index:940;
+      background:rgba(0,0,0,.56); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);
+    }
+    .infra-detail-drawer {
+      position:fixed; left:0; right:0; bottom:0; z-index:950; margin:0;
+      max-height:78vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+      border-radius:18px 18px 0 0; border-bottom:none;
+      padding:10px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+      box-shadow:0 -14px 44px rgba(0,0,0,.6);
+      animation:sheetUp .2s var(--ease-out);
+    }
+    .infra-sheet-handle {
+      display:block; width:40px; height:4px; border-radius:999px;
+      background:var(--border); margin:0 auto 10px;
+    }
+    .infra-detail-drawer .time-sync-btn { min-height:36px; padding:6px 12px; }
   }
 
   /* ---- Phase 2: Live Connection Status Pill & Visual Polish ---- */
@@ -3487,42 +3513,42 @@
   var _infraSearchTimer = null;
 
   var INFRA_MAP_NODES = [
-    { id: 'IQ-RING', label: 'IQ-RING', x: 320, y: 38, w: 94, h: 32, ring: true, switches: ['LHE-1501JH-IQ'], tokens: ['IQ-RING', 'IQ_RING', 'JH-IQ'] },
-    { id: 'GR-RING', label: 'GR-RING', x: 915, y: 38, w: 94, h: 32, ring: true, switches: ['LHE-1501JH-GR'], tokens: ['GR-RING', 'GR_RING', 'JH-GR'] },
-    { id: 'DR-RING', label: 'DR-RING', x: 1305, y: 38, w: 94, h: 32, ring: true, switches: ['LHE-1501JH-DR'], tokens: ['DR-RING', 'DR_RING', 'JH-DR'] },
-    { id: 'RS2', label: 'RS2', x: 1460, y: 38, w: 72, h: 32, ring: true, switches: ['LHE-1501JH-RS2'], tokens: ['JH-RS2', 'RS2'] },
+    { id: 'IQ-RING', label: 'IQ-RING', x: 300, y: 40, w: 94, h: 32, ring: true, switches: ['LHE-1501JH-IQ'], tokens: ['IQ-RING', 'IQ_RING', 'JH-IQ'] },
+    { id: 'GR-RING', label: 'GR-RING', x: 910, y: 40, w: 94, h: 32, ring: true, switches: ['LHE-1501JH-GR'], tokens: ['GR-RING', 'GR_RING', 'JH-GR'] },
+    { id: 'DR-RING', label: 'DR-RING', x: 1450, y: 40, w: 94, h: 32, ring: true, switches: ['LHE-1501JH-DR'], tokens: ['DR-RING', 'DR_RING', 'JH-DR'] },
+    { id: 'RS2', label: 'RS2', x: 1625, y: 40, w: 72, h: 32, ring: true, switches: ['LHE-1501JH-RS2'], tokens: ['JH-RS2', 'RS2'] },
 
-    { id: 'ZC', label: 'Wahdat Road - ZC', x: 140, y: 126, w: 146, h: 32, switches: ['LHE-1575ZC-M1'], tokens: ['ZC-M1', 'ZC-W1'] },
-    { id: 'CP', label: 'Central Plaza - CP', x: 500, y: 116, w: 152, h: 32, switches: ['LHE-2396CP-M1', 'LHE-2396CP-M2'], tokens: ['CP-M1', 'CP-M2', 'CP-W1'] },
-    { id: 'KM', label: 'Kareem Market - KM', x: 135, y: 288, w: 152, h: 32, switches: ['LHE-1558KM-M1', 'LHE-1558KM-W1'], tokens: ['KM-M1', 'KM-W1'] },
-    { id: 'AS', label: 'Nawab Town - AS', x: 310, y: 268, w: 144, h: 32, switches: ['LHE-1503AS-M1', 'LHE-1507AS-W1'], tokens: ['AS-M1', 'AS-W1'] },
-    { id: 'SK', label: 'ShahKom - SK', x: 145, y: 432, w: 124, h: 32, switches: ['SHAHCOM-SW'], tokens: ['SHAHKOM', 'SHACOM'] },
-    { id: 'LP', label: 'Lahore Plaza - LP', x: 515, y: 372, w: 144, h: 32, switches: ['LHE-1515LP-M1'], tokens: ['LP-M1', 'LP-W1'] },
-    { id: 'DT', label: 'Dubai Town - DT', x: 305, y: 540, w: 136, h: 32, switches: ['LHE-1649DT-M1', 'LHE-1649DT-W1'], tokens: ['DT-M1', 'DT-W1'] },
-    { id: 'AP', label: 'Adda Plot - AP', x: 96, y: 618, w: 126, h: 32, switches: ['LHE-1661AP-W1'], tokens: ['AP-W1', 'AP-M1', 'ADDA-PLOT'] },
-    { id: 'SI', label: 'Sunder - SI', x: 285, y: 662, w: 114, h: 32, switches: ['LHE-1523SI-W1'], tokens: ['SI-W1', 'SI-M1', 'SUNDER'] },
+    { id: 'ZC', label: 'Wahdat Road - ZC', x: 120, y: 132, w: 146, h: 32, switches: ['LHE-1575ZC-M1'], tokens: ['ZC-M1', 'ZC-W1'] },
+    { id: 'CP', label: 'Central Plaza - CP', x: 470, y: 120, w: 152, h: 32, switches: ['LHE-2396CP-M1', 'LHE-2396CP-M2'], tokens: ['CP-M1', 'CP-M2', 'CP-W1'] },
+    { id: 'KM', label: 'Kareem Market - KM', x: 120, y: 294, w: 152, h: 32, switches: ['LHE-1558KM-M1', 'LHE-1558KM-W1'], tokens: ['KM-M1', 'KM-W1'] },
+    { id: 'AS', label: 'Nawab Town - AS', x: 295, y: 274, w: 144, h: 32, switches: ['LHE-1503AS-M1', 'LHE-1507AS-W1'], tokens: ['AS-M1', 'AS-W1'] },
+    { id: 'SK', label: 'ShahKom - SK', x: 125, y: 438, w: 124, h: 32, switches: ['SHAHCOM-SW'], tokens: ['SHAHKOM', 'SHACOM'] },
+    { id: 'LP', label: 'Lahore Plaza - LP', x: 465, y: 376, w: 144, h: 32, switches: ['LHE-1515LP-M1'], tokens: ['LP-M1', 'LP-W1'] },
+    { id: 'DT', label: 'Dubai Town - DT', x: 280, y: 544, w: 136, h: 32, switches: ['LHE-1649DT-M1', 'LHE-1649DT-W1'], tokens: ['DT-M1', 'DT-W1'] },
+    { id: 'AP', label: 'Adda Plot - AP', x: 92, y: 632, w: 126, h: 32, switches: ['LHE-1661AP-W1'], tokens: ['AP-W1', 'AP-M1', 'ADDA-PLOT'] },
+    { id: 'SI', label: 'Sunder - SI', x: 255, y: 696, w: 114, h: 32, switches: ['LHE-1523SI-W1'], tokens: ['SI-W1', 'SI-M1', 'SUNDER'] },
 
-    { id: 'HO', label: 'Walton - HO', x: 815, y: 222, w: 118, h: 32, switches: ['LHE-2129HO-M1', 'LHE-2129HO-W1'], tokens: ['HO-M1', 'HO-W1'] },
-    { id: 'BA', label: 'Khan Tower - BA', x: 1015, y: 236, w: 136, h: 32, switches: ['LHE-1504BA-M1'], tokens: ['BA-M1', 'BA-W1'] },
-    { id: 'RA', label: 'Royal Arcade - RA', x: 675, y: 372, w: 144, h: 32, switches: ['LHE-1518RA-M1', 'LHE-1518RA-M2'], tokens: ['RA-M1', 'RA-M2', 'RA-W1'] },
-    { id: 'HP', label: 'Haji Park - HP', x: 848, y: 372, w: 126, h: 32, switches: ['LHE-1589HP-M1', 'LHE-1589HP-W1'], tokens: ['HP-M1', 'HP-W1'] },
-    { id: 'PG', label: 'Paragon - PG', x: 874, y: 504, w: 120, h: 32, switches: ['LHE-1511PG-W1'], tokens: ['PG-W1', 'PG-M1', 'PARAGON'] },
-    { id: 'GM', label: 'Gajjumata - GM', x: 675, y: 562, w: 136, h: 32, switches: ['LHE-1505GM-M1', 'LHE-1505GM-W1'], tokens: ['GM-M1', 'GM-W1'] },
-    { id: 'RM', label: 'Lidher - RM', x: 992, y: 562, w: 116, h: 32, switches: ['LHE-1559RM-M1', 'LHE-1559RM-W1'], tokens: ['RM-M1', 'RM-W1'] },
-    { id: 'SA', label: 'Soyasal - SA', x: 492, y: 598, w: 116, h: 32, switches: ['LHE-1521SA-M1', 'LHE-1528SA-W1'], tokens: ['SA-M1', 'SA-W1', 'SOYE-ASAL'] },
-    { id: 'BN', label: 'Bahria-Nashamen - BN', x: 372, y: 690, w: 162, h: 32, switches: ['BAHRIA-NASHEMAN-W1'], tokens: ['BN-W1', 'BAHRIA'] },
-    { id: 'MB', label: 'Mustafabd - MB', x: 604, y: 682, w: 134, h: 32, switches: ['LHE-1505MB-W1'], tokens: ['MB-W1', 'MB-M1', 'MUSTAFABAD'] },
-    { id: 'TH', label: 'Theater - TH', x: 836, y: 690, w: 118, h: 32, switches: ['LHE-1521TH-M1', 'LHE-KKN-TH-W1'], tokens: ['TH-M1', 'TH-W1'] },
-    { id: 'FS', label: 'Four Star - FS', x: 1112, y: 568, w: 120, h: 32, switches: ['LHE-2043FS-M1'], tokens: ['FS-M1', 'FS-W1'] },
-    { id: 'AM', label: 'Aljannat Mall - AM', x: 1112, y: 668, w: 140, h: 32, switches: ['LHE-1507AM-M1'], tokens: ['AM-M1', 'AM-W1'] },
+    { id: 'HO', label: 'Walton - HO', x: 960, y: 228, w: 118, h: 32, switches: ['LHE-2129HO-M1', 'LHE-2129HO-W1'], tokens: ['HO-M1', 'HO-W1'] },
+    { id: 'BA', label: 'Khan Tower - BA', x: 1195, y: 228, w: 136, h: 32, switches: ['LHE-1504BA-M1'], tokens: ['BA-M1', 'BA-W1'] },
+    { id: 'RA', label: 'Royal Arcade - RA', x: 715, y: 376, w: 144, h: 32, switches: ['LHE-1518RA-M1', 'LHE-1518RA-M2'], tokens: ['RA-M1', 'RA-M2', 'RA-W1'] },
+    { id: 'HP', label: 'Haji Park - HP', x: 965, y: 376, w: 126, h: 32, switches: ['LHE-1589HP-M1', 'LHE-1589HP-W1'], tokens: ['HP-M1', 'HP-W1'] },
+    { id: 'PG', label: 'Paragon - PG', x: 890, y: 506, w: 120, h: 32, switches: ['LHE-1511PG-W1'], tokens: ['PG-W1', 'PG-M1', 'PARAGON'] },
+    { id: 'GM', label: 'Gajjumata - GM', x: 700, y: 580, w: 136, h: 32, switches: ['LHE-1505GM-M1', 'LHE-1505GM-W1'], tokens: ['GM-M1', 'GM-W1'] },
+    { id: 'RM', label: 'Lidher - RM', x: 1055, y: 580, w: 116, h: 32, switches: ['LHE-1559RM-M1', 'LHE-1559RM-W1'], tokens: ['RM-M1', 'RM-W1'] },
+    { id: 'SA', label: 'Soyasal - SA', x: 500, y: 604, w: 116, h: 32, switches: ['LHE-1521SA-M1', 'LHE-1528SA-W1'], tokens: ['SA-M1', 'SA-W1', 'SOYE-ASAL'] },
+    { id: 'BN', label: 'Bahria-Nashamen - BN', x: 430, y: 716, w: 162, h: 32, switches: ['BAHRIA-NASHEMAN-W1'], tokens: ['BN-W1', 'BAHRIA'] },
+    { id: 'MB', label: 'Mustafabd - MB', x: 645, y: 706, w: 134, h: 32, switches: ['LHE-1505MB-W1'], tokens: ['MB-W1', 'MB-M1', 'MUSTAFABAD'] },
+    { id: 'TH', label: 'Theater - TH', x: 880, y: 714, w: 118, h: 32, switches: ['LHE-1521TH-M1', 'LHE-KKN-TH-W1'], tokens: ['TH-M1', 'TH-W1'] },
+    { id: 'FS', label: 'Four Star - FS', x: 1215, y: 580, w: 120, h: 32, switches: ['LHE-2043FS-M1'], tokens: ['FS-M1', 'FS-W1'] },
+    { id: 'AM', label: 'Aljannat Mall - AM', x: 1215, y: 694, w: 140, h: 32, switches: ['LHE-1507AM-M1'], tokens: ['AM-M1', 'AM-W1'] },
 
-    { id: 'DW', label: 'Darogawala - DW', x: 1162, y: 118, w: 140, h: 32, switches: ['LHE-1520DW-M1', 'LHE-2134DW-W1'], tokens: ['DW-M1', 'DW-W1'] },
-    { id: 'MC', label: 'Devis - MC', x: 1305, y: 282, w: 110, h: 32, switches: ['LHE-1540MC-M1', 'LHE-1540MC-W1'], tokens: ['MC-M1', 'MC-W1', 'DEVIS-ROAD'] },
-    { id: 'MP', label: 'Mughalpura - MP', x: 1162, y: 386, w: 138, h: 32, switches: ['LHE-1509MP-M1'], tokens: ['MP-M1', 'MUGHALPURA'] },
-    { id: 'GS', label: 'Ghoray Shah - GS', x: 1272, y: 636, w: 138, h: 32, switches: ['LHE-1917GS-M1'], tokens: ['GS-M1', 'GS-W1'] },
-    { id: 'SB', label: 'ShadBagh - SB', x: 1435, y: 626, w: 126, h: 32, switches: ['LHE-SHAD-BAGH-M1'], tokens: ['SB-M1', 'SHAD-BAGH'] },
-    { id: 'SC', label: 'Jain Mandir - SC', x: 1465, y: 198, w: 132, h: 32, switches: ['LHE-1727SC-M1', 'LHE-1727SC-W1'], tokens: ['SC-M1', 'SC-W1'] },
-    { id: 'AI', label: 'SabziMandi - AI', x: 1465, y: 416, w: 132, h: 32, switches: ['LHE-1520AI-M1', 'LHE-1520AI-W1'], tokens: ['AI-M1', 'AI-W1'] }
+    { id: 'DW', label: 'Darogawala - DW', x: 1310, y: 124, w: 140, h: 32, switches: ['LHE-1520DW-M1', 'LHE-2134DW-W1'], tokens: ['DW-M1', 'DW-W1'] },
+    { id: 'MC', label: 'Devis - MC', x: 1465, y: 290, w: 110, h: 32, switches: ['LHE-1540MC-M1', 'LHE-1540MC-W1'], tokens: ['MC-M1', 'MC-W1', 'DEVIS-ROAD'] },
+    { id: 'MP', label: 'Mughalpura - MP', x: 1315, y: 400, w: 138, h: 32, switches: ['LHE-1509MP-M1'], tokens: ['MP-M1', 'MUGHALPURA'] },
+    { id: 'GS', label: 'Ghoray Shah - GS', x: 1405, y: 650, w: 138, h: 32, switches: ['LHE-1917GS-M1'], tokens: ['GS-M1', 'GS-W1'] },
+    { id: 'SB', label: 'ShadBagh - SB', x: 1640, y: 650, w: 126, h: 32, switches: ['LHE-SHAD-BAGH-M1'], tokens: ['SB-M1', 'SHAD-BAGH'] },
+    { id: 'SC', label: 'Jain Mandir - SC', x: 1630, y: 204, w: 132, h: 32, switches: ['LHE-1727SC-M1', 'LHE-1727SC-W1'], tokens: ['SC-M1', 'SC-W1'] },
+    { id: 'AI', label: 'SabziMandi - AI', x: 1630, y: 422, w: 132, h: 32, switches: ['LHE-1520AI-M1', 'LHE-1520AI-W1'], tokens: ['AI-M1', 'AI-W1'] }
   ];
 
   var INFRA_MAP_EDGES = [
@@ -3539,7 +3565,7 @@
     { a: 'DT', b: 'SI', parallel: 1 },
     { a: 'LP', b: 'RA', parallel: 1 },
 
-    { a: 'GR-RING', b: 'HO', parallel: 1 },
+    { a: 'GR-RING', b: 'RA', parallel: 1 },
     { a: 'GR-RING', b: 'BA', parallel: 1 },
     { a: 'HO', b: 'BA', parallel: 1 },
     { a: 'HO', b: 'RA', parallel: 2 },
@@ -3650,7 +3676,16 @@
     window.open(url, '_blank');
   }
 
+  function _canUseHoverTooltip() {
+    try {
+      return window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches && window.innerWidth > 768;
+    } catch (e) {
+      return window.innerWidth > 768;
+    }
+  }
+
   function showInfraMapTooltip(evt, html) {
+    if (!_canUseHoverTooltip()) return;
     var tip = document.getElementById('infra-map-tooltip');
     if (!tip) return;
     tip.innerHTML = html;
@@ -3659,10 +3694,11 @@
   }
 
   function moveInfraMapTooltip(evt) {
+    if (!_canUseHoverTooltip()) { hideInfraMapTooltip(); return; }
     var tip = document.getElementById('infra-map-tooltip');
     if (!tip || tip.style.display === 'none') return;
-    var w = Math.min(620, tip.offsetWidth || 500);
-    var h = Math.min(460, tip.offsetHeight || 280);
+    var w = Math.min(460, tip.offsetWidth || 360);
+    var h = Math.min(420, tip.offsetHeight || 240);
     var x = evt.clientX + 14;
     var y = evt.clientY + 14;
     if (x + w + 12 > window.innerWidth) x = Math.max(12, evt.clientX - w - 14);
@@ -3677,19 +3713,39 @@
   }
 
   function selectInfraMapNode(nodeId) {
-    INFRA_MAP_SEL = { type: 'node', key: nodeId };
+    hideInfraMapTooltip();
+    if (INFRA_MAP_SEL && INFRA_MAP_SEL.type === 'node' && INFRA_MAP_SEL.key === nodeId) {
+      INFRA_MAP_SEL = null;
+    } else {
+      INFRA_MAP_SEL = { type: 'node', key: nodeId };
+    }
     renderInfraView();
   }
 
   function selectInfraMapEdge(edgeIdx) {
-    INFRA_MAP_SEL = { type: 'edge', key: edgeIdx };
+    hideInfraMapTooltip();
+    if (INFRA_MAP_SEL && INFRA_MAP_SEL.type === 'edge' && INFRA_MAP_SEL.key === edgeIdx) {
+      INFRA_MAP_SEL = null;
+    } else {
+      INFRA_MAP_SEL = { type: 'edge', key: edgeIdx };
+    }
     renderInfraView();
   }
 
   function clearInfraMapSelection() {
+    hideInfraMapTooltip();
     INFRA_MAP_SEL = null;
     renderInfraView();
   }
+
+  // Always dismiss floating tooltip on scroll, touch, or Escape; Escape also closes mobile detail sheet
+  window.addEventListener('scroll', hideInfraMapTooltip, { passive: true });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      hideInfraMapTooltip();
+      if (INFRA_MAP_SEL) clearInfraMapSelection();
+    }
+  });
 
   function jumpInfraTableForSwitch(ip) {
     INFRA_VIEW_MODE = 'table';
@@ -3701,6 +3757,11 @@
   var _INFRA_EDGE_RENDER_DATA = [];
   var _INFRA_NODE_RENDER_DATA = {};
 
+  var _INFRA_PHYS_RE = /^(?:et|xe)-\d+\/\d+\/\d+(?::\d+)?$/i;
+  function _isInfraPhysicalPort(portName) {
+    return _INFRA_PHYS_RE.test(String(portName || '').trim());
+  }
+
   function _formatHoverPortRow(p, includeSwitch) {
     var stClr = (!p.is_up || p.sig_status === 'Down' || p.sig_status === 'Port is Down') ? '#f87171' : (p.sig_status === 'Weak Signal' ? '#fbbf24' : '#4ade80');
     var sigTxt = p.has_optics
@@ -3708,12 +3769,17 @@
       : esc(p.sig_status || 'No SFP / DOM');
     var headLeft = (includeSwitch ? ('<b>' + esc(p.switch_name) + '</b> ') : '') +
       '<span style="color:var(--accent);font-weight:700;">' + esc(p.port) + '</span> ' +
+      (p.speed ? '<span style="font-size:9.5px;color:var(--subtitle);">(' + esc(p.speed) + ')</span> ' : '') +
       '<span style="font-size:9.5px;padding:1px 5px;border-radius:4px;background:' + (p.is_up ? 'rgba(34,197,94,.16)' : 'rgba(239,68,68,.18)') + ';color:' + (p.is_up ? '#4ade80' : '#f87171') + ';">' + (p.is_up ? 'UP' : 'DOWN') + '</span>';
+    var upTxt = p.flap_iso ? ((p.is_up ? 'Up ' : 'Down ') + esc(humanAgo(p.flap_iso))) : '';
+    var trafTxt = (p.in_bps_str && p.in_bps_str !== '-') ? ('↓ ' + esc(p.in_bps_str) + ' · ↑ ' + esc(p.out_bps_str || '-')) : '';
+    var metaLine = [upTxt, trafTxt].filter(Boolean).join(' &nbsp;|&nbsp; ');
     return '<div style="padding:5px 0;border-top:1px solid var(--border);">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-family:var(--font-mono);font-size:10.5px;">' +
         '<span>' + headLeft + '</span>' +
         '<span style="color:' + stClr + ';font-weight:700;white-space:nowrap;">' + sigTxt + '</span>' +
       '</div>' +
+      (metaLine ? '<div style="font-family:var(--font-mono);font-size:10px;color:#93c5fd;margin-top:2px;">' + metaLine + '</div>' : '') +
       '<div style="font-size:10.5px;color:var(--subtitle);margin-top:2px;word-break:break-word;line-height:1.35;">' + esc(p.description || '-') + '</div>' +
     '</div>';
   }
@@ -3770,9 +3836,18 @@
       var marginHtml = (p.margin_db !== null && p.margin_db !== undefined)
         ? ('<span class="hw-mono" style="font-weight:700;color:' + (p.margin_db <= 0 ? '#f87171' : (p.margin_db <= 3 ? '#fbbf24' : 'var(--ok-text)')) + ';">' + (p.margin_db >= 0 ? '+' : '') + p.margin_db.toFixed(2) + ' dB</span>')
         : '<span style="color:var(--subtitle);">-</span>';
-      var flapNote = (!p.is_up && p.flap_iso)
-        ? '<div style="font-size:10.5px;color:var(--subtitle);margin-top:2px;">Down ' + esc(humanAgo(p.flap_iso)) + '</div>'
+      var flapNote = p.flap_iso
+        ? '<div class="hw-mono" style="font-size:10px;color:' + (p.is_up ? 'var(--ok-text)' : '#fca5a5') + ';margin-top:2px;" title="' + esc(p.raw_flap || p.flap_iso) + '">' + (p.is_up ? 'Up ' : 'Down ') + esc(humanAgo(p.flap_iso)) + '</div>'
         : '';
+      var hasRate = (p.in_bps_str && p.in_bps_str !== '-') || (p.out_bps_str && p.out_bps_str !== '-');
+      var hasBytes = (p.in_bytes_str && p.in_bytes_str !== '-') || (p.out_bytes_str && p.out_bytes_str !== '-');
+      var trafficHtml = hasRate
+        ? ('<div class="hw-mono" style="font-size:10.5px;white-space:nowrap;">' +
+             '<span style="color:#38bdf8;">↓ ' + esc(p.in_bps_str || '-') + '</span> &nbsp;' +
+             '<span style="color:#a78bfa;">↑ ' + esc(p.out_bps_str || '-') + '</span>' +
+           '</div>' +
+           (hasBytes ? '<div class="hw-mono" style="font-size:9.8px;color:var(--subtitle);margin-top:2px;white-space:nowrap;">Rx ' + esc(p.in_bytes_str || '-') + ' · Tx ' + esc(p.out_bytes_str || '-') + '</div>' : ''))
+        : '<span style="color:var(--subtitle);font-size:11px;">-</span>';
       var staleTag = p.stale ? ' <span class="no-desc-pill" title="Switch unreachable on last scan; showing cached values">Cached</span>' : '';
       var swBusy = !!INFRA_ROW_REFRESH[p.switch_ip];
 
@@ -3786,9 +3861,13 @@
           '</div>' +
           '<div class="hw-mono" style="font-size:10.5px;color:var(--subtitle);margin-top:2px;">' + esc(p.switch_ip) + staleTag + '</div>' +
         '</td>' +
-        '<td style="white-space:nowrap;"><span class="port-code">' + esc(p.port) + '</span></td>' +
+        '<td style="white-space:nowrap;">' +
+          '<span class="port-code">' + esc(p.port) + '</span>' +
+          (p.speed ? '<div class="hw-mono" style="font-size:10px;color:var(--subtitle);margin-top:2px;">' + esc(p.speed) + '</div>' : '') +
+        '</td>' +
         '<td style="white-space:nowrap;">' + linkPill + flapNote + '</td>' +
         '<td><b style="color:var(--heading);font-size:12.5px;">' + esc(p.description) + '</b></td>' +
+        '<td style="white-space:nowrap;">' + trafficHtml + '</td>' +
         '<td class="hw-mono" style="white-space:nowrap;">' + esc(p.tx) + (p.tx !== 'N/A' ? ' dBm' : '') + '</td>' +
         '<td class="hw-mono" style="white-space:nowrap;font-weight:700;color:' + rxColor + ';">' + esc(p.rx) + (p.rx !== 'N/A' ? ' dBm' : '') + '</td>' +
         '<td class="hw-mono" style="white-space:nowrap;color:var(--subtitle);">' + esc(p.threshold) + (p.threshold !== 'N/A' ? ' dBm' : '') + '</td>' +
@@ -3805,9 +3884,10 @@
     return '<div class="hw-table-wrap" style="max-height:' + (maxH || '66vh') + ';"><table class="hw-table">' +
       '<thead><tr>' +
         '<th>Switch / POP</th>' +
-        '<th>Port</th>' +
-        '<th>Link</th>' +
+        '<th>Port / Speed</th>' +
+        '<th>Link / Up Time</th>' +
         '<th>INFRA Description</th>' +
+        '<th>Traffic / Data</th>' +
         '<th>Tx Power</th>' +
         '<th>Rx Power</th>' +
         '<th>Low-Warn Thr</th>' +
@@ -3974,14 +4054,16 @@
         }
       }
       if (selTitle) {
-        drawerHtml = '<div class="infra-detail-drawer">' +
+        drawerHtml = '<div class="infra-sheet-backdrop" onclick="clearInfraMapSelection()"></div>' +
+          '<div class="infra-detail-drawer" onclick="event.stopPropagation()">' +
+          '<div class="infra-sheet-handle"></div>' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">' +
             '<div><div style="font-size:14px;font-weight:700;color:var(--heading);">' + selTitle + '</div>' +
             '<div style="font-size:11.5px;color:var(--subtitle);">' + selSub + '</div></div>' +
-            '<button class="time-sync-btn" onclick="clearInfraMapSelection()">' + icon('close', 'ico-sm') + ' <span>Close Detail</span></button>' +
+            '<button class="time-sync-btn" onclick="clearInfraMapSelection()">' + icon('close', 'ico-sm') + ' <span>Close</span></button>' +
           '</div>' +
           (selPorts.length
-            ? renderInfraPortTableHtml(selPorts, '42vh')
+            ? renderInfraPortTableHtml(selPorts, '52vh')
             : '<div style="padding:18px;text-align:center;color:var(--subtitle);">No INFRA ports currently loaded for this node/link (check switch reachability or scan again).</div>') +
         '</div>';
       }
@@ -3996,9 +4078,9 @@
             '<span class="infra-leg-dot"><span class="infra-leg-swatch" style="background:#ef4444;"></span> Link / Signal DOWN</span>' +
             '<span class="infra-leg-dot"><span class="infra-leg-swatch" style="background:#64748b;"></span> No Optical Data</span>' +
           '</div>' +
-          '<span>Hover any link or POP for live Tx/Rx &middot; Click any link or POP to inspect all INFRA ports</span>' +
+          '<span>Tap any link or POP to inspect &middot; Tap outside or Close to dismiss</span>' +
         '</div>' +
-        '<svg class="infra-svg" viewBox="0 0 1560 725" xmlns="http://www.w3.org/2000/svg">' +
+        '<svg class="infra-svg" viewBox="0 0 1740 760" xmlns="http://www.w3.org/2000/svg">' +
           edgesSvg + nodesSvg +
         '</svg>' +
       '</div>' + drawerHtml;
@@ -4084,7 +4166,7 @@
 
   function renderInfraView() {
     var src = INFRA_DATA || (lastGoodData && lastGoodData.infra_ports_summary) || {};
-    var allPorts = src.ports || [];
+    var allPorts = (src.ports || []).filter(function(p) { return _isInfraPhysicalPort(p && p.port); });
     var switchesList = src.switches || [];
     var failedSwitches = src.failed_switches || [];
 

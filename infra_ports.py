@@ -49,6 +49,49 @@ _EXCLUDED_NAME_RE = re.compile(
     re.IGNORECASE,
 )
 _DESC_MATCH_RE = re.compile(r"(?:infra|metro|uplink)", re.IGNORECASE)
+# Monitor ONLY physical optical ports (et-* and xe-*); exclude LAGs (ae*), logical (irb/vlan), and 1G copper (ge-*)
+_PHYSICAL_INFRA_PORT_RE = re.compile(r"^(?:et|xe)-\d+/\d+/\d+(?::\d+)?$", re.IGNORECASE)
+
+
+def _is_physical_infra_port(port_name):
+    return bool(port_name and _PHYSICAL_INFRA_PORT_RE.fullmatch(str(port_name).strip()))
+
+
+def _format_bps(bps_val):
+    try:
+        v = float(bps_val)
+    except (TypeError, ValueError):
+        return "-"
+    if v < 0:
+        return "-"
+    if v >= 1e9:
+        return f"{v / 1e9:.2f} Gbps"
+    if v >= 1e6:
+        return f"{v / 1e6:.1f} Mbps"
+    if v >= 1e3:
+        return f"{v / 1e3:.0f} Kbps"
+    return f"{int(v)} bps"
+
+
+def _format_bytes(byte_val):
+    try:
+        v = float(byte_val)
+    except (TypeError, ValueError):
+        return "-"
+    if v < 0:
+        return "-"
+    for unit in ("B", "KB", "MB", "GB", "TB", "PB"):
+        if v < 1024.0 or unit == "PB":
+            return f"{v:.1f} {unit}" if unit != "B" else f"{int(v)} B"
+        v /= 1024.0
+    return f"{v:.1f} PB"
+
+
+def _safe_int(text_val):
+    try:
+        return int(str(text_val).strip())
+    except Exception:
+        return None
 
 _infra_lock = threading.Lock()
 _infra_exec_lock = threading.Lock()
@@ -118,16 +161,23 @@ def _load_infra_state():
         _infra_last_excel_at = str(raw.get("last_excel_at") or "-")
         by_sw = raw.get("by_switch")
         if isinstance(by_sw, dict):
-            _infra_by_switch = {
-                k: v for k, v in by_sw.items()
-                if not _is_excluded_switch(k, (v or {}).get("name", ""))
-            }
+            _infra_by_switch = {}
+            for k, v in by_sw.items():
+                if _is_excluded_switch(k, (v or {}).get("name", "")):
+                    continue
+                rec = dict(v) if isinstance(v, dict) else {}
+                if isinstance(rec.get("ports"), list):
+                    rec["ports"] = [p for p in rec["ports"] if _is_physical_infra_port(p.get("port"))]
+                if isinstance(rec.get("cached_ports"), list):
+                    rec["cached_ports"] = [p for p in rec["cached_ports"] if _is_physical_infra_port(p.get("port"))]
+                _infra_by_switch[k] = rec
         summary = raw.get("summary")
         if isinstance(summary, dict) and summary.get("ports") is not None:
             summary["state"] = "cached"
             summary["ports"] = [
                 p for p in (summary.get("ports") or [])
                 if not _is_excluded_switch(p.get("switch_ip", ""), p.get("switch_name", ""))
+                and _is_physical_infra_port(p.get("port"))
             ]
             summary["failed_switches"] = [
                 fs for fs in (summary.get("failed_switches") or [])
@@ -265,7 +315,10 @@ def _scan_single_switch_infra(sw_meta, sw_user, sw_pass):
                     raw_model = (facts.get("model") or "").strip()
                 except Exception:
                     pass
-                info_xml = dev.rpc.get_interface_information()
+                try:
+                    info_xml = dev.rpc.get_interface_information(detail=True)
+                except Exception:
+                    info_xml = dev.rpc.get_interface_information()
                 try:
                     optics_xml = dev.rpc.get_interface_optics_diagnostics_information()
                 except Exception:
@@ -334,7 +387,7 @@ def _scan_single_switch_infra(sw_meta, sw_user, sw_pass):
     if info_xml is not None:
         for phy in info_xml.findall(".//physical-interface"):
             p_name = (phy.findtext("name") or "").strip()
-            if not p_name:
+            if not p_name or not _is_physical_infra_port(p_name):
                 continue
             p_key = p_name.lower()
             phy_desc = (phy.findtext("description") or "").strip()
@@ -402,6 +455,13 @@ def _scan_single_switch_infra(sw_meta, sw_user, sw_pass):
             except (TypeError, ValueError):
                 pass
 
+            speed_str = (phy.findtext("speed") or "").strip()
+            ts_el = phy.find("traffic-statistics")
+            in_bps = _safe_int(ts_el.findtext("input-bps")) if ts_el is not None else None
+            out_bps = _safe_int(ts_el.findtext("output-bps")) if ts_el is not None else None
+            in_bytes = _safe_int(ts_el.findtext("input-bytes")) if ts_el is not None else None
+            out_bytes = _safe_int(ts_el.findtext("output-bytes")) if ts_el is not None else None
+
             infra_ports.append({
                 "id": f"INFRA:{ip}:{p_key}",
                 "switch_ip": ip,
@@ -410,6 +470,7 @@ def _scan_single_switch_infra(sw_meta, sw_user, sw_pass):
                 "model": final_model,
                 "cat_label": cat_lbl,
                 "port": p_key,
+                "speed": speed_str,
                 "description": desc_display,
                 "admin_status": admin_st,
                 "oper_status": oper_st,
@@ -421,6 +482,14 @@ def _scan_single_switch_infra(sw_meta, sw_user, sw_pass):
                 "margin_db": margin_db,
                 "rx_num": rx_num,
                 "sig_status": sig_status,
+                "in_bps": in_bps,
+                "out_bps": out_bps,
+                "in_bps_str": _format_bps(in_bps) if in_bps is not None else "-",
+                "out_bps_str": _format_bps(out_bps) if out_bps is not None else "-",
+                "in_bytes": in_bytes,
+                "out_bytes": out_bytes,
+                "in_bytes_str": _format_bytes(in_bytes) if in_bytes is not None else "-",
+                "out_bytes_str": _format_bytes(out_bytes) if out_bytes is not None else "-",
                 "flap_iso": flap_dt.isoformat() if flap_dt else None,
                 "raw_flap": raw_flap,
                 "checked_at": checked_at,
@@ -458,7 +527,7 @@ def _rebuild_infra_summary(target_switches):
             continue
         if rec.get("ok"):
             scanned_cnt += 1
-            sw_ports = [dict(p, stale=False) for p in (rec.get("ports") or [])]
+            sw_ports = [dict(p, stale=False) for p in (rec.get("ports") or []) if _is_physical_infra_port(p.get("port"))]
         else:
             unreachable_cnt += 1
             failed_switches.append({
@@ -469,7 +538,7 @@ def _rebuild_infra_summary(target_switches):
             })
             # Preserve previously cached INFRA ports (marked stale) if switch failed this poll
             cached_ports = rec.get("cached_ports") or []
-            sw_ports = [dict(p, stale=True) for p in cached_ports]
+            sw_ports = [dict(p, stale=True) for p in cached_ports if _is_physical_infra_port(p.get("port"))]
 
         if sw_ports:
             switches_with_infra += 1
@@ -589,14 +658,14 @@ def export_infra_excel_bytes(q="", switch_ip="all", flt="all"):
         ws = wb.active
         ws.title = "INFRA Signals"
 
-        ws.merge_cells("A1:M1")
-        ws["A1"] = "ORION NOC — INFRA PORTS LIVE OPTICAL SIGNALS & DESCRIPTIONS REPORT"
+        ws.merge_cells("A1:S1")
+        ws["A1"] = "ORION NOC — INFRA PHYSICAL PORTS (ET/XE) LIVE OPTICAL SIGNALS, UPTIME & TRAFFIC REPORT"
         ws["A1"].font = Font(name="Calibri", size=13, bold=True, color="FFFFFF")
         ws["A1"].fill = PatternFill("solid", fgColor="0F172A")
         ws["A1"].alignment = Alignment(horizontal="left", vertical="center")
         ws.row_dimensions[1].height = 26
 
-        ws.merge_cells("A2:M2")
+        ws.merge_cells("A2:S2")
         ws["A2"] = (
             f"Generated: {now_str}   |   Switches Scanned: {snap.get('scanned_switches', 0)}/{snap.get('total_switches', 0)}   |   "
             f"Ports: {len(rows)}   |   OK: {snap.get('ok_ports', 0)}   |   Weak: {snap.get('weak_ports', 0)}   |   DOWN: {snap.get('down_ports', 0)}"
@@ -607,9 +676,9 @@ def export_infra_excel_bytes(q="", switch_ip="all", flt="all"):
         ws.row_dimensions[2].height = 20
 
         headers = [
-            "#", "Switch / POP", "Switch IP", "Model", "Port", "Link Status",
+            "#", "Switch / POP", "Switch IP", "Model", "Port", "Speed", "Link Status", "Up / Down Since",
             "INFRA Description", "Tx (dBm)", "Rx (dBm)", "Low-Warn Thr (dBm)",
-            "Margin (dB)", "Signal Health", "Checked At",
+            "Margin (dB)", "Signal Health", "Rx Rate", "Tx Rate", "Rx Data", "Tx Data", "Checked At",
         ]
         ws.append(headers)
         ws.row_dimensions[3].height = 22
@@ -622,11 +691,12 @@ def export_infra_excel_bytes(q="", switch_ip="all", flt="all"):
             top=Side(style="thin", color="CBD5E1"),
             bottom=Side(style="thin", color="CBD5E1"),
         )
+        center_cols = (1, 3, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19)
         for col_idx in range(1, len(headers) + 1):
             c = ws.cell(row=3, column=col_idx)
             c.fill = hdr_fill
             c.font = hdr_font
-            c.alignment = Alignment(horizontal="center" if col_idx in (1, 3, 5, 6, 8, 9, 10, 11, 12, 13) else "left", vertical="center")
+            c.alignment = Alignment(horizontal="center" if col_idx in center_cols else "left", vertical="center")
             c.border = thin_border
 
         fill_ok = PatternFill("solid", fgColor="DCFCE7")
@@ -647,13 +717,19 @@ def export_infra_excel_bytes(q="", switch_ip="all", flt="all"):
                     p.get("switch_ip") or "-",
                     p.get("model") or "-",
                     p.get("port") or "-",
+                    p.get("speed") or "-",
                     "UP" if is_up else "DOWN",
+                    p.get("raw_flap") or p.get("flap_iso") or "-",
                     p.get("description") or "-",
                     p.get("tx") or "N/A",
                     p.get("rx") or "N/A",
                     p.get("threshold") or "N/A",
                     margin_s,
                     sig_st,
+                    p.get("in_bps_str") or "-",
+                    p.get("out_bps_str") or "-",
+                    p.get("in_bytes_str") or "-",
+                    p.get("out_bytes_str") or "-",
                     p.get("checked_at") or "-",
                 ]
                 target_ws.append(vals)
@@ -661,15 +737,15 @@ def export_infra_excel_bytes(q="", switch_ip="all", flt="all"):
                 target_ws.row_dimensions[r_num].height = 19
                 for col_idx in range(1, len(vals) + 1):
                     c = target_ws.cell(row=r_num, column=col_idx)
-                    c.font = Font(name="Calibri", size=10, bold=(col_idx in (2, 5, 6, 9, 12)))
+                    c.font = Font(name="Calibri", size=10, bold=(col_idx in (2, 5, 7, 11, 14)))
                     c.border = thin_border
                     c.alignment = Alignment(
-                        horizontal="center" if col_idx in (1, 3, 5, 6, 8, 9, 10, 11, 12, 13) else "left",
+                        horizontal="center" if col_idx in center_cols else "left",
                         vertical="center",
                     )
-                    if col_idx == 6:
+                    if col_idx == 7:
                         c.fill = fill_ok if is_up else fill_down
-                    elif col_idx == 12:
+                    elif col_idx == 14:
                         if sig_st == "OK":
                             c.fill = fill_ok
                         elif sig_st == "Weak Signal":
@@ -682,7 +758,7 @@ def export_infra_excel_bytes(q="", switch_ip="all", flt="all"):
                         c.fill = zebra
 
         _append_port_rows(ws, rows, start_row=4)
-        col_widths = [6, 22, 16, 12, 13, 12, 56, 11, 11, 16, 13, 16, 12]
+        col_widths = [6, 22, 16, 12, 13, 10, 12, 34, 52, 11, 11, 16, 13, 16, 12, 12, 12, 12, 12]
         for i, w in enumerate(col_widths, start=1):
             ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = w
         ws.freeze_panes = "A4"
@@ -693,7 +769,7 @@ def export_infra_excel_bytes(q="", switch_ip="all", flt="all"):
             if (not p.get("is_up")) or (p.get("sig_status") in ("Weak Signal", "Port is Down", "Down"))
         ]
         ws2 = wb.create_sheet("Weak & Down Issues")
-        ws2.merge_cells("A1:M1")
+        ws2.merge_cells("A1:S1")
         ws2["A1"] = f"INFRA PORTS — WEAK SIGNAL & DOWN ISSUES ({len(issue_rows)} Ports) | {now_str}"
         ws2["A1"].font = Font(name="Calibri", size=12, bold=True, color="FFFFFF")
         ws2["A1"].fill = PatternFill("solid", fgColor="991B1B")
@@ -705,7 +781,7 @@ def export_infra_excel_bytes(q="", switch_ip="all", flt="all"):
             c.fill = hdr_fill
             c.font = hdr_font
             c.border = thin_border
-            c.alignment = Alignment(horizontal="center" if col_idx in (1, 3, 5, 6, 8, 9, 10, 11, 12, 13) else "left", vertical="center")
+            c.alignment = Alignment(horizontal="center" if col_idx in center_cols else "left", vertical="center")
         _append_port_rows(ws2, issue_rows, start_row=3)
         for i, w in enumerate(col_widths, start=1):
             ws2.column_dimensions[openpyxl.utils.get_column_letter(i)].width = w
@@ -720,13 +796,14 @@ def export_infra_excel_bytes(q="", switch_ip="all", flt="all"):
         import io as _inf_io
         sbuf = _inf_io.StringIO()
         w = _inf_csv.writer(sbuf)
-        w.writerow(["Switch", "IP", "Model", "Port", "Link", "Description", "Tx", "Rx", "Threshold", "Margin", "Signal Status", "Checked At"])
+        w.writerow(["Switch", "IP", "Model", "Port", "Speed", "Link", "Up / Down Since", "Description", "Tx", "Rx", "Threshold", "Margin", "Signal Status", "Rx Rate", "Tx Rate", "Rx Data", "Tx Data", "Checked At"])
         for p in rows:
             w.writerow([
-                p.get("switch_name"), p.get("switch_ip"), p.get("model"), p.get("port"),
-                "UP" if p.get("is_up") else "DOWN", p.get("description"),
+                p.get("switch_name"), p.get("switch_ip"), p.get("model"), p.get("port"), p.get("speed") or "-",
+                "UP" if p.get("is_up") else "DOWN", p.get("raw_flap") or p.get("flap_iso") or "-", p.get("description"),
                 p.get("tx"), p.get("rx"), p.get("threshold"), p.get("margin_db"),
-                p.get("sig_status"), p.get("checked_at"),
+                p.get("sig_status"), p.get("in_bps_str") or "-", p.get("out_bps_str") or "-",
+                p.get("in_bytes_str") or "-", p.get("out_bytes_str") or "-", p.get("checked_at"),
             ])
         return sbuf.getvalue().encode("utf-8"), "text/csv; charset=utf-8", f"INFRA_Signals_{stamp}.csv"
 
