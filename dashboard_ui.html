@@ -932,6 +932,7 @@
       <option value="all">All Switches</option>
     </select>
     <button class="tool-btn" id="infra-viewmode-btn" onclick="toggleInfraViewMode()"></button>
+    <button class="tool-btn" id="infra-lat-btn" onclick="toggleInfraLatencyView()" title="View live latency from every POP to GR-RING, DR-RING, IQ-RING and POP-to-POP links"></button>
     <button class="tool-btn" id="infra-excel-btn" onclick="exportInfraExcel()" title="Download formatted Excel (.xlsx) report of INFRA optical signals now"></button>
     <button class="tool-btn" id="infra-refresh-btn" onclick="refreshInfraData(true)" title="Scan all Juniper switches via NETCONF for INFRA ports and live optical Tx/Rx signals"></button>
   </div>
@@ -3663,6 +3664,103 @@
     return '#64748b';
   }
 
+  var INFRA_LATENCY_DATA = null;
+  var INFRA_LATENCY_LOADING = false;
+
+  function _getInfraLatSrc() {
+    return INFRA_LATENCY_DATA || (lastGoodData && lastGoodData.infra_latency_summary) || {};
+  }
+
+  function _latStatusColor(st, avgMs) {
+    if (st === 'self') return '#60a5fa';
+    if (st === 'timeout' || st === 'loss' || st === 'unreachable') return '#f87171';
+    if (st === 'high' || (avgMs !== null && avgMs !== undefined && avgMs >= 25)) return '#f87171';
+    if (st === 'warn' || (avgMs !== null && avgMs !== undefined && avgMs >= 10)) return '#fbbf24';
+    if (avgMs !== null && avgMs !== undefined) return '#4ade80';
+    return '#94a3b8';
+  }
+
+  function _fmtLatMs(entry) {
+    if (!entry) return '-';
+    if (entry.status === 'self') return '0.0 ms';
+    if (entry.avg_ms !== null && entry.avg_ms !== undefined) {
+      var s = entry.avg_ms.toFixed(1) + ' ms';
+      if (entry.loss_pct && entry.loss_pct > 0) s += ' (' + entry.loss_pct + '% loss)';
+      return s;
+    }
+    if (entry.status === 'timeout') return 'Timeout';
+    if (entry.status === 'unreachable') return 'Unreach';
+    return '-';
+  }
+
+  function _getEdgeLatencyEntry(a, b) {
+    var lsrc = _getInfraLatSrc();
+    var edges = lsrc.edges || {};
+    return edges[a + '|' + b] || edges[b + '|' + a] || null;
+  }
+
+  function _getPopCoreLatency(nodeId) {
+    var lsrc = _getInfraLatSrc();
+    var pcm = lsrc.pop_core_map || {};
+    return pcm[nodeId] || null;
+  }
+
+  function _latCellHtml(entry) {
+    if (!entry || (entry.avg_ms === null && !entry.status)) return '<span style="color:var(--subtitle);">-</span>';
+    var clr = _latStatusColor(entry.status, entry.avg_ms);
+    if (entry.status === 'self') {
+      return '<span class="hw-mono" style="font-size:11px;font-weight:700;color:' + clr + ';">LOCAL</span>';
+    }
+    if (entry.avg_ms === null || entry.avg_ms === undefined) {
+      return '<span class="hw-mono" style="font-size:11px;font-weight:700;color:' + clr + ';">' + esc(_fmtLatMs(entry)) + '</span>';
+    }
+    var sub = 'min ' + entry.min_ms.toFixed(1) + ' / max ' + entry.max_ms.toFixed(1) + (entry.loss_pct > 0 ? (' · ' + entry.loss_pct + '% loss') : '');
+    return '<div class="hw-mono" style="font-weight:700;font-size:12px;color:' + clr + ';">' + entry.avg_ms.toFixed(2) + ' ms</div>' +
+      '<div class="hw-mono" style="font-size:9.8px;color:var(--subtitle);margin-top:1px;">' + esc(sub) + '</div>';
+  }
+
+  function _buildCoreLatStripHtml(nodeId) {
+    var pc = _getPopCoreLatency(nodeId);
+    if (!pc) return '';
+    function chip(lbl, e) {
+      var clr = _latStatusColor(e && e.status, e && e.avg_ms);
+      var txt = (e && e.status === 'self') ? 'LOCAL' : _fmtLatMs(e);
+      return '<span class="hw-mono" style="font-size:10.5px;padding:2px 8px;border-radius:6px;border:1px solid var(--border);background:var(--item-bg);">' +
+        '<b style="color:var(--subtitle);">' + lbl + ':</b> <b style="color:' + clr + ';">' + esc(txt) + '</b></span>';
+    }
+    return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px;">' +
+      chip('GR-RING', pc.gr) + chip('DR-RING', pc.dr) + chip('IQ-RING', pc.iq) +
+    '</div>';
+  }
+
+  function fetchInfraLatency(force) {
+    if (INFRA_LATENCY_LOADING) return;
+    INFRA_LATENCY_LOADING = true;
+    if (INFRA_OPEN) renderInfraView();
+    fetch('/api/infra_latency' + (force ? '?force=1' : ''), { cache: 'no-store', credentials: 'same-origin' })
+      .then(function(r) {
+        if (r.status === 401) { location.replace('/login'); return null; }
+        return r.json();
+      })
+      .then(function(data) {
+        if (data && data.ok) INFRA_LATENCY_DATA = data;
+      })
+      .catch(function(e) { console.error('Infra latency fetch failed:', e); })
+      .finally(function() {
+        INFRA_LATENCY_LOADING = false;
+        if (INFRA_OPEN) renderInfraView();
+      });
+  }
+
+  function toggleInfraLatencyView() {
+    INFRA_VIEW_MODE = (INFRA_VIEW_MODE === 'latency') ? 'map' : 'latency';
+    if (INFRA_VIEW_MODE === 'latency') {
+      var lsrc = _getInfraLatSrc();
+      if (!lsrc.core_matrix || !lsrc.core_matrix.length) fetchInfraLatency(false);
+    }
+    renderInfraView();
+  }
+
   function toggleInfraViewMode() {
     INFRA_VIEW_MODE = (INFRA_VIEW_MODE === 'map') ? 'table' : 'map';
     renderInfraView();
@@ -3787,6 +3885,16 @@
   function hoverInfraEdge(evt, edgeIdx) {
     var ed = _INFRA_EDGE_RENDER_DATA[edgeIdx];
     if (!ed) return;
+    var lat = _getEdgeLatencyEntry(ed.nA.id, ed.nB.id);
+    var latHtml = '';
+    if (lat) {
+      var lClr = _latStatusColor(lat.status, lat.avg_ms);
+      var lTxt = lat.avg_ms !== null && lat.avg_ms !== undefined
+        ? ('Avg ' + lat.avg_ms.toFixed(2) + ' ms · Min ' + lat.min_ms.toFixed(1) + ' / Max ' + lat.max_ms.toFixed(1) + ' ms · ' + (lat.loss_pct || 0) + '% loss')
+        : _fmtLatMs(lat);
+      latHtml = '<div class="hw-mono" style="font-size:10.5px;margin:2px 0 6px;padding:4px 7px;border-radius:6px;background:var(--item-bg);border:1px solid var(--border);color:' + lClr + ';font-weight:700;">' +
+        'POP-to-POP RTT: ' + esc(lTxt) + '</div>';
+    }
     var shown = ed.ports.slice(0, 8);
     var rows = shown.length
       ? shown.map(function(p) { return _formatHoverPortRow(p, true); }).join('') +
@@ -3794,7 +3902,7 @@
       : '<div style="color:var(--subtitle);padding-top:4px;">No METRO / UPLINK / INFRA port matched yet.</div>';
     var html = '<div style="font-weight:700;font-size:12.5px;color:var(--heading);margin-bottom:4px;">' +
       esc(ed.nA.label) + ' &harr; ' + esc(ed.nB.label) + ' (' + ed.ports.length + ' Port' + (ed.ports.length === 1 ? '' : 's') + ')' +
-    '</div>' + rows + '<div style="margin-top:5px;font-size:10px;color:var(--subtitle);">Click link to inspect full details below</div>';
+    '</div>' + latHtml + rows + '<div style="margin-top:5px;font-size:10px;color:var(--subtitle);">Click link to inspect full details below</div>';
     showInfraMapTooltip(evt, html);
   }
 
@@ -3811,7 +3919,8 @@
         (nd.ports.length > maxShow ? '<div style="font-size:10px;color:var(--subtitle);padding-top:4px;">+ ' + (nd.ports.length - maxShow) + ' more port(s) &mdash; click POP box to inspect all</div>' : '')
       : '<div style="color:var(--subtitle);padding-top:4px;">No INFRA / METRO / UPLINK ports loaded for this POP yet.</div>';
     var html = '<div style="font-weight:700;font-size:12.5px;color:var(--heading);">' + esc(nd.node.label) + '</div>' +
-      '<div style="font-size:11px;color:var(--subtitle);margin-bottom:5px;">Switches: <b>' + esc(nd.node.switches.join(', ')) + '</b></div>' +
+      '<div style="font-size:11px;color:var(--subtitle);margin-bottom:3px;">Switches: <b>' + esc(nd.node.switches.join(', ')) + '</b></div>' +
+      _buildCoreLatStripHtml(nodeId) +
       '<div style="display:flex;gap:6px;margin-bottom:5px;font-size:10.5px;">' +
         '<span class="p-pill p-up">' + okC + ' OK</span>' +
         (wkC > 0 ? '<span class="no-desc-pill">' + wkC + ' Weak</span>' : '') +
@@ -3970,27 +4079,52 @@
         'onmouseenter="hoverInfraEdge(event, ' + idx + ')" onmousemove="moveInfraMapTooltip(event)" onmouseleave="hideInfraMapTooltip()" ' +
         'onclick="selectInfraMapEdge(' + idx + ')" />';
 
-      // Midpoint Rx dBm pill on edges with live optical ports (or DOWN warning)
-      if (matchesFilter && opt.length) {
+      // Midpoint Rx dBm + POP-to-POP RTT ms pill on edges
+      var edgeLat = _getEdgeLatencyEntry(nA.id, nB.id);
+      if (matchesFilter && (opt.length || edgeLat)) {
         var mx = (nA.x + nB.x) / 2;
         var my = (nA.y + nB.y) / 2;
-        // Find worst optical rx to display on the pill
-        var rep = opt[0];
-        for (var oi = 0; oi < opt.length; oi++) {
-          if (!opt[oi].is_up || opt[oi].sig_status === 'Down' || opt[oi].sig_status === 'Port is Down') { rep = opt[oi]; break; }
-          if (opt[oi].sig_status === 'Weak Signal') rep = opt[oi];
+        var pillTxt = '';
+        if (opt.length) {
+          var rep = opt[0];
+          for (var oi = 0; oi < opt.length; oi++) {
+            if (!opt[oi].is_up || opt[oi].sig_status === 'Down' || opt[oi].sig_status === 'Port is Down') { rep = opt[oi]; break; }
+            if (opt[oi].sig_status === 'Weak Signal') rep = opt[oi];
+          }
+          pillTxt = (!rep.is_up || rep.sig_status === 'Down' || rep.sig_status === 'Port is Down')
+            ? 'DOWN'
+            : (rep.rx && rep.rx !== 'N/A' ? (rep.rx + ' dBm') : 'OK');
         }
-        var pillTxt = (!rep.is_up || rep.sig_status === 'Down' || rep.sig_status === 'Port is Down')
-          ? 'DOWN'
-          : (rep.rx && rep.rx !== 'N/A' ? (rep.rx + ' dBm') : 'OK');
-        var pClr = _statusStrokeColor(st);
-        var pw = pillTxt.length * 5.8 + 10;
-        edgesSvg += '<g class="imap-rx-pill" style="cursor:pointer;" ' +
-          'onmouseenter="hoverInfraEdge(event, ' + idx + ')" onmousemove="moveInfraMapTooltip(event)" onmouseleave="hideInfraMapTooltip()" ' +
-          'onclick="selectInfraMapEdge(' + idx + ')">' +
-          '<rect x="' + (mx - pw / 2).toFixed(1) + '" y="' + (my - 8.5).toFixed(1) + '" width="' + pw.toFixed(1) + '" height="17" fill="' + pillBg + '" stroke="' + pClr + '" stroke-width="1.2" />' +
-          '<text x="' + mx.toFixed(1) + '" y="' + my.toFixed(1) + '" fill="' + pClr + '">' + esc(pillTxt) + '</text>' +
-        '</g>';
+        var latTxt = '';
+        var lClr = '#94a3b8';
+        if (edgeLat) {
+          lClr = _latStatusColor(edgeLat.status, edgeLat.avg_ms);
+          latTxt = (edgeLat.avg_ms !== null && edgeLat.avg_ms !== undefined)
+            ? (edgeLat.avg_ms.toFixed(1) + ' ms' + (edgeLat.loss_pct > 0 ? '!' : ''))
+            : (edgeLat.status === 'timeout' ? 'T/O' : '');
+        }
+        var pClr = opt.length ? _statusStrokeColor(st) : lClr;
+        if (pillTxt && latTxt) {
+          var pw2 = Math.max(pillTxt.length, latTxt.length) * 5.8 + 12;
+          edgesSvg += '<g class="imap-rx-pill" style="cursor:pointer;" ' +
+            'onmouseenter="hoverInfraEdge(event, ' + idx + ')" onmousemove="moveInfraMapTooltip(event)" onmouseleave="hideInfraMapTooltip()" ' +
+            'onclick="selectInfraMapEdge(' + idx + ')">' +
+            '<rect x="' + (mx - pw2 / 2).toFixed(1) + '" y="' + (my - 14).toFixed(1) + '" width="' + pw2.toFixed(1) + '" height="28" rx="4" fill="' + pillBg + '" stroke="' + pClr + '" stroke-width="1.2" />' +
+            '<text x="' + mx.toFixed(1) + '" y="' + (my - 5.5).toFixed(1) + '" fill="' + pClr + '" font-size="9.5">' + esc(pillTxt) + '</text>' +
+            '<text x="' + mx.toFixed(1) + '" y="' + (my + 6.5).toFixed(1) + '" fill="' + lClr + '" font-size="9.2">' + esc(latTxt) + '</text>' +
+          '</g>';
+        } else {
+          var oneTxt = pillTxt || latTxt;
+          if (oneTxt) {
+            var pw = oneTxt.length * 5.8 + 10;
+            edgesSvg += '<g class="imap-rx-pill" style="cursor:pointer;" ' +
+              'onmouseenter="hoverInfraEdge(event, ' + idx + ')" onmousemove="moveInfraMapTooltip(event)" onmouseleave="hideInfraMapTooltip()" ' +
+              'onclick="selectInfraMapEdge(' + idx + ')">' +
+              '<rect x="' + (mx - pw / 2).toFixed(1) + '" y="' + (my - 8.5).toFixed(1) + '" width="' + pw.toFixed(1) + '" height="17" fill="' + pillBg + '" stroke="' + pClr + '" stroke-width="1.2" />' +
+              '<text x="' + mx.toFixed(1) + '" y="' + my.toFixed(1) + '" fill="' + pClr + '">' + esc(oneTxt) + '</text>' +
+            '</g>';
+          }
+        }
       }
     });
 
@@ -4042,14 +4176,23 @@
         var nd = _INFRA_NODE_RENDER_DATA[INFRA_MAP_SEL.key];
         if (nd) {
           selTitle = nd.node.label + ' — All INFRA Ports (' + nd.ports.length + ')';
-          selSub = 'Switches: <b>' + esc(nd.node.switches.join(', ')) + '</b>';
+          selSub = 'Switches: <b>' + esc(nd.node.switches.join(', ')) + '</b>' + _buildCoreLatStripHtml(INFRA_MAP_SEL.key);
           selPorts = nd.ports;
         }
       } else if (INFRA_MAP_SEL.type === 'edge') {
         var ed = _INFRA_EDGE_RENDER_DATA[INFRA_MAP_SEL.key];
         if (ed) {
+          var eLat = _getEdgeLatencyEntry(ed.nA.id, ed.nB.id);
+          var eLatBadge = '';
+          if (eLat) {
+            var elClr = _latStatusColor(eLat.status, eLat.avg_ms);
+            var elTxt = (eLat.avg_ms !== null && eLat.avg_ms !== undefined)
+              ? ('Avg ' + eLat.avg_ms.toFixed(2) + ' ms · Min ' + eLat.min_ms.toFixed(1) + ' / Max ' + eLat.max_ms.toFixed(1) + ' ms · Loss ' + (eLat.loss_pct || 0) + '%')
+              : _fmtLatMs(eLat);
+            eLatBadge = '<div class="hw-mono" style="margin-top:4px;font-size:11px;font-weight:700;color:' + elClr + ';">POP-to-POP Latency: ' + esc(elTxt) + '</div>';
+          }
           selTitle = ed.nA.label + ' &harr; ' + ed.nB.label + ' — Link Optical Signals (' + ed.ports.length + ')';
-          selSub = 'Both ends\' INFRA_METRO ports matched for this link';
+          selSub = 'Both ends\' INFRA_METRO ports matched for this link' + eLatBadge;
           selPorts = ed.ports;
         }
       }
@@ -4176,6 +4319,13 @@
       vmBtn.innerHTML = icon(INFRA_VIEW_MODE === 'map' ? 'server' : 'globe', 'ico-sm') +
         ' <span>' + (INFRA_VIEW_MODE === 'map' ? ('Table View (' + allPorts.length + ' Ports)') : 'Ring Topology Map') + '</span>';
     }
+    var latBtn = document.getElementById('infra-lat-btn');
+    if (latBtn) {
+      var lSrcBtn = _getInfraLatSrc();
+      latBtn.classList.toggle('active-mode', INFRA_VIEW_MODE === 'latency');
+      latBtn.innerHTML = icon(INFRA_LATENCY_LOADING ? 'loader' : 'activity', 'ico-sm' + (INFRA_LATENCY_LOADING ? ' spin' : '')) +
+        ' <span>Latency Matrix (GR/DR/IQ)' + (lSrcBtn.checked_at && lSrcBtn.checked_at !== '-' ? (' · ' + lSrcBtn.checked_at) : '') + '</span>';
+    }
     var xlBtn = document.getElementById('infra-excel-btn');
     if (xlBtn) {
       xlBtn.innerHTML = icon('history', 'ico-sm') + ' <span>Export Signals (.xlsx)</span>';
@@ -4279,6 +4429,115 @@
       return;
     }
 
+  function renderInfraLatencyMatrix(bodyEl) {
+    var lsrc = _getInfraLatSrc();
+    var matrix = lsrc.core_matrix || [];
+    var edgesObj = lsrc.edges || {};
+    var edgeList = Object.keys(edgesObj).map(function(k) { return edgesObj[k]; });
+    var toks = INFRA_SEARCH ? INFRA_SEARCH.split(/\s+/).filter(Boolean) : [];
+
+    var fMatrix = matrix.filter(function(r) {
+      if (INFRA_SWITCH_FILTER !== 'all' && r.switch_ip !== INFRA_SWITCH_FILTER) return false;
+      if (!toks.length) return true;
+      var hay = (r.label + ' ' + r.node_id + ' ' + r.switch_name + ' ' + r.switch_ip).toLowerCase();
+      return toks.every(function(t) { return hay.indexOf(t) >= 0; });
+    });
+
+    var fEdges = edgeList.filter(function(e) {
+      var nA = _INFRA_NODE_BY_ID[e.src_id];
+      var nB = _INFRA_NODE_BY_ID[e.dst_id];
+      if (INFRA_SWITCH_FILTER !== 'all' && e.src_ip !== INFRA_SWITCH_FILTER && e.dst_ip !== INFRA_SWITCH_FILTER) return false;
+      if (!toks.length) return true;
+      var hay = ((nA ? nA.label : e.src_id) + ' ' + (nB ? nB.label : e.dst_id) + ' ' + e.src_ip + ' ' + e.dst_ip).toLowerCase();
+      return toks.every(function(t) { return hay.indexOf(t) >= 0; });
+    }).sort(function(a, b) {
+      var av = (a.avg_ms === null || a.avg_ms === undefined) ? 9999 : a.avg_ms;
+      var bv = (b.avg_ms === null || b.avg_ms === undefined) ? 9999 : b.avg_ms;
+      return bv - av;
+    });
+
+    function avgRing(key) {
+      var vals = matrix.map(function(r) { return r[key] && r[key].status !== 'self' ? r[key].avg_ms : null; }).filter(function(v) { return v !== null && v !== undefined; });
+      if (!vals.length) return '-';
+      var sum = vals.reduce(function(a, b) { return a + b; }, 0);
+      return (sum / vals.length).toFixed(2) + ' ms';
+    }
+    var issueLinks = edgeList.filter(function(e) { return e.status === 'high' || e.status === 'loss' || e.status === 'timeout' || e.status === 'warn' || (e.loss_pct && e.loss_pct > 0); }).length;
+
+    var kpiHtml = '<div class="cacti-tree-cards" style="margin-bottom:12px;">' +
+      '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Core Ring Sweep</div>' +
+        '<div style="font-size:11px;color:var(--subtitle);">' + matrix.length + ' POPs &middot; ' + edgeList.length + ' Direct Links &middot; ' + (lsrc.duration_sec || 0) + 's</div></div>' +
+        '<span class="p-pill p-up">' + esc(lsrc.checked_at || '-') + '</span></div>' +
+      '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Avg GR-RING</div>' +
+        '<div style="font-size:11px;color:var(--subtitle);">10.251.100.1 &rarr; POPs</div></div>' +
+        '<span class="hw-mono" style="font-weight:700;color:#4ade80;">' + avgRing('gr') + '</span></div>' +
+      '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Avg DR-RING</div>' +
+        '<div style="font-size:11px;color:var(--subtitle);">10.253.100.1 &rarr; POPs</div></div>' +
+        '<span class="hw-mono" style="font-weight:700;color:#38bdf8;">' + avgRing('dr') + '</span></div>' +
+      '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Avg IQ-RING</div>' +
+        '<div style="font-size:11px;color:var(--subtitle);">10.252.100.1 &rarr; POPs</div></div>' +
+        '<span class="hw-mono" style="font-weight:700;color:#a78bfa;">' + avgRing('iq') + '</span></div>' +
+      '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">High / Loss Links</div>' +
+        '<div style="font-size:11px;color:var(--subtitle);">&ge;10 ms or packet loss / timeout</div></div>' +
+        '<span class="p-pill ' + (issueLinks > 0 ? 'p-down' : 'p-up') + '">' + issueLinks + '</span></div>' +
+    '</div>';
+
+    var hdrBar = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+      '<div class="cacti-sec-title">' + icon('activity', 'ico-lg') + ' <span>POP Latency to GR-RING / DR-RING / IQ-RING (' + fMatrix.length + ' POPs)</span></div>' +
+      '<button class="time-sync-btn" ' + (INFRA_LATENCY_LOADING ? 'disabled' : '') + ' onclick="fetchInfraLatency(true)">' +
+        icon(INFRA_LATENCY_LOADING ? 'loader' : 'sync', 'ico-sm' + (INFRA_LATENCY_LOADING ? ' spin' : '')) +
+        ' <span>' + (INFRA_LATENCY_LOADING ? 'Pinging All POPs...' : 'Refresh Latency Now') + '</span></button>' +
+    '</div>';
+
+    if (!matrix.length) {
+      bodyEl.innerHTML = hdrBar + '<div style="padding:36px 20px;text-align:center;color:var(--accent);font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;">' +
+        icon('loader', 'ico-lg spin') + '<span>Running live Juniper ping sweep from GR-RING, DR-RING, IQ-RING &amp; POP neighbors...</span></div>';
+      return;
+    }
+
+    var mRows = fMatrix.map(function(r) {
+      var bestClr = r.best_ms !== null && r.best_ms !== undefined ? _latStatusColor('ok', r.best_ms) : 'var(--subtitle)';
+      return '<tr>' +
+        '<td style="white-space:nowrap;"><b style="color:var(--heading);">' + esc(r.label) + '</b><div class="hw-mono" style="font-size:10.5px;color:var(--subtitle);">' + esc(r.switch_name) + '</div></td>' +
+        '<td class="hw-mono" style="white-space:nowrap;">' + esc(r.switch_ip) + '</td>' +
+        '<td style="white-space:nowrap;">' + _latCellHtml(r.gr) + '</td>' +
+        '<td style="white-space:nowrap;">' + _latCellHtml(r.dr) + '</td>' +
+        '<td style="white-space:nowrap;">' + _latCellHtml(r.iq) + '</td>' +
+        '<td style="white-space:nowrap;"><span class="hw-mono" style="font-weight:700;color:' + bestClr + ';">' + esc(r.best_ring) + (r.best_ms !== null && r.best_ms !== undefined ? (' · ' + r.best_ms.toFixed(2) + ' ms') : '') + '</span></td>' +
+      '</tr>';
+    }).join('');
+
+    var eRows = fEdges.map(function(e) {
+      var nA = _INFRA_NODE_BY_ID[e.src_id];
+      var nB = _INFRA_NODE_BY_ID[e.dst_id];
+      var clr = _latStatusColor(e.status, e.avg_ms);
+      var stLbl = (e.status || '-').toUpperCase();
+      return '<tr>' +
+        '<td style="white-space:nowrap;"><b style="color:var(--heading);">' + esc(nA ? nA.label : e.src_id) + ' &harr; ' + esc(nB ? nB.label : e.dst_id) + '</b></td>' +
+        '<td class="hw-mono" style="font-size:11px;color:var(--subtitle);white-space:nowrap;">' + esc(e.src_ip) + ' &rarr; ' + esc(e.dst_ip) + '</td>' +
+        '<td style="white-space:nowrap;">' + _latCellHtml(e) + '</td>' +
+        '<td class="hw-mono" style="white-space:nowrap;color:' + (e.loss_pct > 0 ? '#f87171' : 'var(--ok-text)') + ';font-weight:700;">' + (e.loss_pct !== null && e.loss_pct !== undefined ? (e.loss_pct + '%') : '-') + '</td>' +
+        '<td style="white-space:nowrap;"><span class="p-pill" style="color:' + clr + ';border:1px solid ' + clr + ';background:transparent;">' + esc(stLbl) + '</span></td>' +
+        '<td class="hw-mono" style="font-size:11px;color:var(--subtitle);white-space:nowrap;">' + esc(e.checked_at || '-') + '</td>' +
+      '</tr>';
+    }).join('');
+
+    bodyEl.innerHTML = kpiHtml + hdrBar +
+      '<div class="hw-table-wrap" style="max-height:48vh;margin-bottom:16px;"><table class="hw-table">' +
+        '<thead><tr><th>POP / Switch</th><th>Switch IP</th><th>GR-RING Latency</th><th>DR-RING Latency</th><th>IQ-RING Latency</th><th>Fastest Ring</th></tr></thead>' +
+        '<tbody>' + mRows + '</tbody>' +
+      '</table></div>' +
+      '<div class="cacti-sec-title" style="margin:6px 0 8px;">' + icon('globe', 'ico-lg') + ' <span>Direct POP-to-POP Link Latency (' + fEdges.length + ' Links)</span></div>' +
+      '<div class="hw-table-wrap" style="max-height:44vh;"><table class="hw-table">' +
+        '<thead><tr><th>Link Pair (POP ↔ POP)</th><th>Ping Path</th><th>RTT (avg / min / max)</th><th>Loss</th><th>Status</th><th>Updated</th></tr></thead>' +
+        '<tbody>' + eRows + '</tbody>' +
+      '</table></div>';
+  }
+
+    if (INFRA_VIEW_MODE === 'latency') {
+      renderInfraLatencyMatrix(bodyEl);
+      return;
+    }
     if (INFRA_VIEW_MODE === 'map' && INFRA_FILTER !== 'unreachable') {
       renderInfraTopologyMap(bodyEl, allPorts, src);
       return;
@@ -5579,6 +5838,13 @@
             fetchInfraData(false, '');
           } else if (INFRA_OPEN && !INFRA_LOADING) {
             renderInfraView();
+          }
+        }
+        var infl = data.infra_latency_summary;
+        if (infl && infl.checked_epoch) {
+          if (!INFRA_LATENCY_DATA || infl.checked_epoch !== INFRA_LATENCY_DATA.checked_epoch) {
+            INFRA_LATENCY_DATA = infl;
+            if (INFRA_OPEN && !INFRA_LOADING) renderInfraView();
           }
         }
         safeRender(data);

@@ -1722,6 +1722,7 @@ def poll_loop():
             latest_data["olt_summary"] = get_olt_summary_for_poll()
             latest_data["wireless_summary"] = get_wireless_summary_for_poll()
             latest_data["infra_ports_summary"] = get_infra_ports_summary_for_poll()
+            latest_data["infra_latency_summary"] = get_infra_latency_summary_for_poll()
             latest_data["build_id"] = DASHBOARD_BUILD_ID
             first_poll_done.set()
         except Exception as e:
@@ -1746,6 +1747,7 @@ _load_component_module("whatsapp_notifier.py")
 _load_component_module("u2000_olt.py")
 _load_component_module("wireless_monitor.py")
 _load_component_module("infra_ports.py")
+_load_component_module("infra_latency.py")
 
 # ---------- local web server ----------
 
@@ -2233,6 +2235,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
                 self.end_headers()
                 self.wfile.write(body)
+            elif self.path.startswith("/api/infra_latency"):
+                parsed = urllib.parse.urlparse(self.path)
+                qs = urllib.parse.parse_qs(parsed.query)
+                force = (qs.get("force") or ["0"])[0] == "1"
+                res = get_infra_latency_full_data(force=force)
+                self._send_json(res, status=200)
             elif self.path.startswith("/api/export_infra_excel"):
                 parsed = urllib.parse.urlparse(self.path)
                 qs = urllib.parse.parse_qs(parsed.query)
@@ -2573,6 +2581,7 @@ def main():
     threading.Thread(target=u2000_olt_monitor_loop, daemon=True).start()
     threading.Thread(target=wireless_monitor_loop, daemon=True).start()
     threading.Thread(target=infra_ports_monitor_loop, daemon=True).start()
+    threading.Thread(target=infra_latency_monitor_loop, daemon=True).start()
     print("Waiting for first data fetch...")
     first_poll_done.wait(timeout=60)  # don't open browser until real data is ready (or 60s max)
 
