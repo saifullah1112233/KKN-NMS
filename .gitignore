@@ -8,3 +8,7 @@ __pycache__/
 *.tmp
 *.bak
 ~$*
+*.db
+*.db-wal
+*.db-shm
+orion_autostart.log*

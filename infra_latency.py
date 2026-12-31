@@ -497,6 +497,11 @@ def poll_infra_latency_once():
         with _lat_lock:
             latest_infra_latency = summary
         _save_infra_latency_state()
+        try:
+            if "record_latency_sweep_sqlite" in globals():
+                record_latency_sweep_sqlite(summary)
+        except Exception:
+            pass
         return summary
     except Exception as e:
         with _lat_lock:

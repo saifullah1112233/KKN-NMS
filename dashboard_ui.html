@@ -764,6 +764,30 @@
     from { opacity:0; transform:translateY(28px); }
     to { opacity:1; transform:translateY(0); }
   }
+  /* ---- Integration Health Bar ---- */
+  .health-bar {
+    display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+    margin:0 0 10px; padding:6px 10px; border-radius:9px;
+    background:var(--card); border:1px solid var(--border); font-size:11px;
+  }
+  .health-pill {
+    display:inline-flex; align-items:center; gap:5px; padding:2px 8px;
+    border-radius:999px; border:1px solid var(--border); background:var(--item-bg);
+    font-family:var(--font-mono); font-size:10.5px; color:var(--subtitle); white-space:nowrap;
+  }
+  .health-pill .h-dot { width:6px; height:6px; border-radius:50%; background:#64748b; flex-shrink:0; }
+  .health-pill.ok .h-dot { background:#22c55e; }
+  .health-pill.ok { color:var(--text); }
+  .health-pill.bad .h-dot { background:#ef4444; }
+  .health-pill.bad { color:#fca5a5; border-color:rgba(239,68,68,.4); }
+  .delta-bad { color:#f87171; font-weight:700; }
+  .delta-good { color:#4ade80; font-weight:700; }
+  .delta-flat { color:var(--subtitle); }
+  .trend-svg { width:100%; height:190px; display:block; background:var(--item-bg); border:1px solid var(--border); border-radius:10px; }
+  @media (max-width:768px) {
+    .health-bar { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    .health-bar::-webkit-scrollbar { display:none; }
+  }
 </style>
 </head>
 <body>
@@ -777,6 +801,7 @@
     <div class="subtitle" id="subtitle">Connecting...</div>
   </div>
   <div class="top-actions">
+    <button class="nav-switch-btn" id="reports-nav-btn" onclick="toggleReportsView()"></button>
     <button class="nav-switch-btn" id="infra-nav-btn" onclick="toggleInfraView()"></button>
     <button class="nav-switch-btn" id="wl-nav-btn" onclick="toggleWirelessView()"></button>
     <button class="nav-switch-btn" id="olt-nav-btn" onclick="toggleOltView()"></button>
@@ -786,6 +811,7 @@
     <a class="theme-toggle" id="logout-btn" href="/logout" style="display:none;text-decoration:none;" title="Sign out of Orion Dashboard">Logout</a>
   </div>
 </div>
+<div class="health-bar" id="health-bar" style="display:none;"></div>
 <div class="infra-banner" id="infra-banner">
   <div class="infra-banner-text" id="infra-banner-text"></div>
   <button class="silence-btn" id="silence-btn" onclick="silenceAlarm()"></button>
@@ -1090,6 +1116,46 @@
     </div>
   </div>
 </div>
+<!-- ==================== SLA, OUTAGE & PRE/POST SIGNAL REPORTS VIEW ==================== -->
+<div id="reports-view" style="display:none;">
+  <div class="toolbar">
+    <div class="search-wrap">
+      <span class="search-ico" id="rep-search-ico"></span>
+      <input class="search" id="rep-search" placeholder="Search switch, port (et-0/0/25), INFRA description, client, or POP..." oninput="onReportsSearch()">
+    </div>
+    <button class="tool-btn" id="rep-scope-infra" onclick="setReportsScope('infra')">INFRA Signal &amp; Outage Report</button>
+    <button class="tool-btn" id="rep-scope-clients" onclick="setReportsScope('clients')">Client / Map Outage Report</button>
+    <button class="tool-btn" id="rep-excel-btn" onclick="exportAnalyticsExcel()">Export Excel (.xlsx)</button>
+    <button class="tool-btn" id="rep-refresh-btn" onclick="loadReportsData()">Refresh</button>
+  </div>
+  <div class="exp-cat-bar" id="rep-presets-bar" style="align-items:center;">
+    <div class="exp-cat-pill" id="rep-p-7d" onclick="setReportsPreset('7d')">Last 7 Days (1 Week)</div>
+    <div class="exp-cat-pill active" id="rep-p-30d" onclick="setReportsPreset('30d')">Last 30 Days (1 Month)</div>
+    <div class="exp-cat-pill" id="rep-p-1y" onclick="setReportsPreset('1y')">Last 1 Year</div>
+    <div class="exp-cat-pill" id="rep-p-custom" onclick="setReportsPreset('custom')">Custom Date Range</div>
+    <span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--subtitle);margin-left:6px;">
+      From <input type="date" id="rep-from" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:11.5px;font-family:var(--font-mono);" onchange="onReportsDateChange()">
+      To <input type="date" id="rep-to" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:11.5px;font-family:var(--font-mono);" onchange="onReportsDateChange()">
+    </span>
+  </div>
+  <div class="cacti-tree-cards" id="rep-kpi-cards"></div>
+  <div id="rep-body">Loading SLA &amp; Signal Report...</div>
+</div>
+
+<!-- 24h Trend Sparkline Modal -->
+<div class="overlay" id="trend-overlay" onmousedown="if(event.target===this)closeTrendModal()">
+  <div class="modal" style="max-width:740px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+      <div>
+        <h3 id="trend-modal-title" style="margin:0;">24h Trend</h3>
+        <div class="msub" id="trend-modal-sub" style="margin:2px 0 0;">-</div>
+      </div>
+      <button class="time-sync-btn" onclick="closeTrendModal()">Close</button>
+    </div>
+    <div id="trend-modal-body" style="padding:10px 0;">Loading trend data...</div>
+  </div>
+</div>
+
 <div class="footer">CORE1 &middot; DR&amp;IQ RING &middot; GR-RING &middot; GPON OLT (U2000)</div>
 <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobile Navigation">
   <button class="mob-nav-btn active-down" id="mob-nav-down" onclick="goHomeView()">
@@ -1117,6 +1183,10 @@
   <button class="mob-nav-btn" id="mob-nav-exp" onclick="toggleExplorerView(true)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
     <span class="mob-lbl">POPs</span>
+  </button>
+  <button class="mob-nav-btn" id="mob-nav-rep" onclick="toggleReportsView(true)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+    <span class="mob-lbl">SLA</span>
   </button>
 </nav>
 <script>
@@ -3414,10 +3484,18 @@
         cBtn.innerHTML = icon('activity', '') + ' <span>Cacti Traffic Radar</span>' + badgeHtml;
       }
     }
+    var rBtn = document.getElementById('reports-nav-btn');
+    if (rBtn) {
+      rBtn.classList.toggle('active', REPORTS_OPEN);
+      rBtn.innerHTML = REPORTS_OPEN
+        ? (icon('arrowLeft', '') + ' <span>Back to DOWN Dashboard</span>')
+        : (icon('history', '') + ' <span>SLA &amp; Reports</span>');
+    }
     var h1 = document.getElementById('page-heading');
     var dot = document.getElementById('brand-dot');
     if (h1) {
-      if (INFRA_OPEN) h1.textContent = 'INFRA Ports — Live Optical Signals & Descriptions (All Switches)';
+      if (REPORTS_OPEN) h1.textContent = 'SLA, Outages & Pre/Post Optical Signal Reports';
+      else if (INFRA_OPEN) h1.textContent = 'INFRA Ports — Live Optical Signals & Descriptions (All Switches)';
       else if (WIRELESS_OPEN) h1.textContent = 'Wireless Clients Live Monitor (AP + ST)';
       else if (OLT_OPEN) h1.textContent = 'Huawei U2000 GPON OLT Clients — All 6 OLTs';
       else if (CACTI_OPEN) h1.textContent = 'Cacti Live Traffic Anomaly Radar & 24h Trunks';
@@ -3425,7 +3503,7 @@
       else h1.textContent = 'Orion — DOWN Items Only';
     }
     if (dot) {
-      dot.style.background = INFRA_OPEN ? '#a855f7' : (WIRELESS_OPEN ? '#06b6d4' : (OLT_OPEN ? '#10b981' : (CACTI_OPEN ? '#f59e0b' : (EXPLORER_OPEN ? '#3b82f6' : '#ef4444'))));
+      dot.style.background = REPORTS_OPEN ? '#14b8a6' : (INFRA_OPEN ? '#a855f7' : (WIRELESS_OPEN ? '#06b6d4' : (OLT_OPEN ? '#10b981' : (CACTI_OPEN ? '#f59e0b' : (EXPLORER_OPEN ? '#3b82f6' : '#ef4444')))));
     }
     syncMobileBottomNav();
   }
@@ -3436,6 +3514,7 @@
     OLT_OPEN = false;
     WIRELESS_OPEN = false;
     INFRA_OPEN = false;
+    REPORTS_OPEN = false;
     _syncPageVisibility();
     updateExplorerNavBtn();
     if (pendingData && !userBusy()) {
@@ -3445,14 +3524,15 @@
   }
 
   function syncMobileBottomNav() {
-    var anySub = EXPLORER_OPEN || CACTI_OPEN || OLT_OPEN || WIRELESS_OPEN || INFRA_OPEN;
+    var anySub = EXPLORER_OPEN || CACTI_OPEN || OLT_OPEN || WIRELESS_OPEN || INFRA_OPEN || REPORTS_OPEN;
     var mapIds = [
       ['mob-nav-down', !anySub, 'active-down'],
       ['mob-nav-infra', INFRA_OPEN, 'active'],
       ['mob-nav-wl', WIRELESS_OPEN, 'active'],
       ['mob-nav-olt', OLT_OPEN, 'active'],
       ['mob-nav-cacti', CACTI_OPEN, 'active'],
-      ['mob-nav-exp', EXPLORER_OPEN, 'active']
+      ['mob-nav-exp', EXPLORER_OPEN, 'active'],
+      ['mob-nav-rep', REPORTS_OPEN, 'active']
     ];
     mapIds.forEach(function(item) {
       var el = document.getElementById(item[0]);
@@ -3493,13 +3573,263 @@
     }
   }
 
+  var REPORTS_OPEN = false;
+  var REPORTS_SCOPE = 'infra';
+  var REPORTS_PRESET = '30d';
+  var REPORTS_SEARCH = '';
+  var REPORTS_DATA = null;
+  var REPORTS_LOADING = false;
+  var _repSearchTimer = null;
+
   function _syncPageVisibility() {
-    document.getElementById('main-dashboard-view').style.display = (EXPLORER_OPEN || CACTI_OPEN || OLT_OPEN || WIRELESS_OPEN || INFRA_OPEN) ? 'none' : 'block';
+    document.getElementById('main-dashboard-view').style.display = (EXPLORER_OPEN || CACTI_OPEN || OLT_OPEN || WIRELESS_OPEN || INFRA_OPEN || REPORTS_OPEN) ? 'none' : 'block';
     document.getElementById('explorer-view').style.display = EXPLORER_OPEN ? 'block' : 'none';
     document.getElementById('cacti-view').style.display = CACTI_OPEN ? 'block' : 'none';
     document.getElementById('olt-view').style.display = OLT_OPEN ? 'block' : 'none';
     document.getElementById('wireless-view').style.display = WIRELESS_OPEN ? 'block' : 'none';
     document.getElementById('infra-view').style.display = INFRA_OPEN ? 'block' : 'none';
+    var repEl = document.getElementById('reports-view');
+    if (repEl) repEl.style.display = REPORTS_OPEN ? 'block' : 'none';
+  }
+
+  function toggleReportsView(forceOpen) {
+    REPORTS_OPEN = (typeof forceOpen === 'boolean') ? forceOpen : !REPORTS_OPEN;
+    if (REPORTS_OPEN) {
+      EXPLORER_OPEN = false; CACTI_OPEN = false; OLT_OPEN = false; WIRELESS_OPEN = false; INFRA_OPEN = false;
+    }
+    _syncPageVisibility();
+    updateExplorerNavBtn();
+    if (REPORTS_OPEN) {
+      loadReportsData();
+    } else if (pendingData && !userBusy()) {
+      var d = pendingData; pendingData = null; render(d);
+    }
+  }
+
+  function setReportsScope(sc) {
+    REPORTS_SCOPE = (sc === 'clients') ? 'clients' : 'infra';
+    loadReportsData();
+  }
+
+  function setReportsPreset(p) {
+    REPORTS_PRESET = p;
+    loadReportsData();
+  }
+
+  function onReportsDateChange() {
+    var f = document.getElementById('rep-from').value;
+    var t = document.getElementById('rep-to').value;
+    if (f || t) {
+      REPORTS_PRESET = 'custom';
+      loadReportsData();
+    }
+  }
+
+  function onReportsSearch() {
+    if (_repSearchTimer) clearTimeout(_repSearchTimer);
+    _repSearchTimer = setTimeout(function() {
+      REPORTS_SEARCH = (document.getElementById('rep-search').value || '').trim();
+      loadReportsData();
+    }, 240);
+  }
+
+  function _repQueryString() {
+    var df = (document.getElementById('rep-from') ? document.getElementById('rep-from').value : '') || '';
+    var dt = (document.getElementById('rep-to') ? document.getElementById('rep-to').value : '') || '';
+    return 'scope=' + encodeURIComponent(REPORTS_SCOPE) +
+      '&preset=' + encodeURIComponent(REPORTS_PRESET) +
+      '&from=' + encodeURIComponent(df) +
+      '&to=' + encodeURIComponent(dt) +
+      '&q=' + encodeURIComponent(REPORTS_SEARCH);
+  }
+
+  function exportAnalyticsExcel() {
+    window.open('/api/export_analytics_excel?' + _repQueryString(), '_blank');
+  }
+
+  function loadReportsData() {
+    REPORTS_LOADING = true;
+    var b = document.getElementById('rep-scope-infra');
+    var bc = document.getElementById('rep-scope-clients');
+    if (b) b.classList.toggle('active-mode', REPORTS_SCOPE === 'infra');
+    if (bc) bc.classList.toggle('active-mode', REPORTS_SCOPE === 'clients');
+    ['7d', '30d', '1y', 'custom'].forEach(function(p) {
+      var el = document.getElementById('rep-p-' + p);
+      if (el) el.classList.toggle('active', REPORTS_PRESET === p);
+    });
+    fetch('/api/analytics_report?' + _repQueryString(), { cache: 'no-store', credentials: 'same-origin' })
+      .then(function(r) { if (r.status === 401) { location.replace('/login'); return null; } return r.json(); })
+      .then(function(data) {
+        if (data && data.ok) { REPORTS_DATA = data; renderReportsView(); }
+      })
+      .catch(function(e) { console.error('Report load error:', e); })
+      .finally(function() { REPORTS_LOADING = false; });
+  }
+
+  function renderReportsView() {
+    var d = REPORTS_DATA;
+    var kpiEl = document.getElementById('rep-kpi-cards');
+    var bodyEl = document.getElementById('rep-body');
+    if (!d || !bodyEl) return;
+    if (kpiEl) {
+      if (d.scope === 'clients') {
+        kpiEl.innerHTML =
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Client Outages</div><div style="font-size:11px;color:var(--subtitle);">' + esc(d.from) + ' &rarr; ' + esc(d.to) + '</div></div><span class="p-pill p-down">' + d.total_outages + '</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Affected Clients/Links</div><div style="font-size:11px;color:var(--subtitle);">Unique items with outages</div></div><span class="p-pill">' + d.unique_items + '</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Total Downtime</div><div style="font-size:11px;color:var(--subtitle);">Combined outage duration</div></div><span class="hw-mono" style="font-weight:700;color:#fbbf24;">' + esc(d.total_downtime_str) + '</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Avg MTTR</div><div style="font-size:11px;color:var(--subtitle);">Mean Time To Repair</div></div><span class="hw-mono" style="font-weight:700;color:var(--ok-text);">' + esc(d.avg_mttr_str) + '</span></div>';
+      } else {
+        kpiEl.innerHTML =
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">INFRA Outages</div><div style="font-size:11px;color:var(--subtitle);">' + esc(d.from) + ' &rarr; ' + esc(d.to) + '</div></div><span class="p-pill ' + (d.total_outages > 0 ? 'p-down' : 'p-up') + '">' + d.total_outages + '</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Overall Uptime (SLA)</div><div style="font-size:11px;color:var(--subtitle);">Across affected INFRA ports</div></div><span class="hw-mono" style="font-weight:700;color:var(--ok-text);">' + (d.avg_uptime_pct || 100).toFixed(3) + '%</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Total Downtime / MTTR</div><div style="font-size:11px;color:var(--subtitle);">MTTR: ' + esc(d.avg_mttr_str) + '</div></div><span class="hw-mono" style="font-weight:700;color:#fbbf24;">' + esc(d.total_downtime_str) + '</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Signal Degraded</div><div style="font-size:11px;color:var(--subtitle);">Post-up Rx &le; Pre-down -1 dB</div></div><span class="p-pill ' + (d.degraded_count > 0 ? 'p-down' : 'p-up') + '">' + (d.degraded_count || 0) + '</span></div>';
+      }
+    }
+
+    if (d.scope === 'clients') {
+      var sTrs = (d.summary || []).map(function(s) {
+        return '<tr><td><span class="item-pop">' + esc(s.map_name) + '</span></td><td>' + esc(s.pop || '-') + '</td><td><b>' + esc(s.name) + '</b></td>' +
+          '<td class="hw-mono" style="font-weight:700;color:#f87171;">' + s.outages + '</td><td class="hw-mono">' + esc(s.total_str) + '</td>' +
+          '<td class="hw-mono">' + esc(s.mttr_str) + '</td><td class="hw-mono">' + esc(s.max_str) + '</td>' +
+          '<td class="hw-mono" style="color:' + (s.uptime_pct >= 99.5 ? 'var(--ok-text)' : '#fbbf24') + ';font-weight:700;">' + s.uptime_pct.toFixed(3) + '%</td></tr>';
+      }).join('');
+      var eTrs = (d.events || []).map(function(ev) {
+        return '<tr><td>' + esc(ev.map_name) + '</td><td>' + esc(ev.pop || '-') + '</td><td><b>' + esc(ev.name) + '</b></td>' +
+          '<td class="hw-mono" style="font-size:11px;">' + esc(ev.down_at) + '</td><td class="hw-mono" style="font-size:11px;">' + esc(ev.up_at) + '</td>' +
+          '<td class="hw-mono">' + esc(ev.duration_str) + '</td><td>' + esc(ev.status || '-') + '</td><td style="font-size:11.5px;color:var(--subtitle);">' + esc(ev.note || '-') + '</td></tr>';
+      }).join('');
+      bodyEl.innerHTML =
+        '<div class="cacti-sec-title" style="margin:8px 0;"><span>Client / Link Outage Summary (' + (d.summary || []).length + ')</span></div>' +
+        '<div class="hw-table-wrap" style="max-height:42vh;margin-bottom:14px;"><table class="hw-table"><thead><tr><th>Map</th><th>POP</th><th>Client / Link</th><th>Down Count</th><th>Total Downtime</th><th>Avg MTTR</th><th>Longest</th><th>Uptime %</th></tr></thead><tbody>' + (sTrs || '<tr><td colspan="8" style="text-align:center;color:var(--subtitle);padding:18px;">No outages recorded in selected date range.</td></tr>') + '</tbody></table></div>' +
+        '<div class="cacti-sec-title" style="margin:8px 0;"><span>Detailed Recovery Log (' + (d.events || []).length + ')</span></div>' +
+        '<div class="hw-table-wrap" style="max-height:42vh;"><table class="hw-table"><thead><tr><th>Map</th><th>POP</th><th>Client / Link</th><th>Down At</th><th>Restored At</th><th>Duration</th><th>Status</th><th>Note</th></tr></thead><tbody>' + (eTrs || '<tr><td colspan="8" style="text-align:center;color:var(--subtitle);padding:18px;">No events found.</td></tr>') + '</tbody></table></div>';
+      return;
+    }
+
+    // INFRA Scope
+    function fmtDb(v) { return (v !== null && v !== undefined) ? (Number(v).toFixed(2) + ' dBm') : '-'; }
+    function fmtDelta(v) {
+      if (v === null || v === undefined) return '<span class="delta-flat">-</span>';
+      var n = Number(v);
+      var cls = n <= -1 ? 'delta-bad' : (n >= 0.5 ? 'delta-good' : 'delta-flat');
+      return '<span class="hw-mono ' + cls + '">' + (n >= 0 ? '+' : '') + n.toFixed(2) + ' dB</span>';
+    }
+    var iSum = (d.summary || []).map(function(s) {
+      return '<tr><td><b>' + esc(s.switch_name) + '</b><div class="hw-mono" style="font-size:10px;color:var(--subtitle);">' + esc(s.switch_ip) + '</div></td>' +
+        '<td><span class="port-code">' + esc(s.port) + '</span></td><td>' + esc(s.description) + '</td>' +
+        '<td class="hw-mono" style="font-weight:700;color:' + (s.outages > 0 ? '#f87171' : 'var(--ok-text)') + ';">' + s.outages + (s.open_now ? ' (DOWN)' : '') + '</td>' +
+        '<td class="hw-mono">' + esc(s.total_str) + '</td><td class="hw-mono">' + esc(s.mttr_str) + '</td>' +
+        '<td class="hw-mono" style="font-weight:700;color:' + (s.uptime_pct >= 99.5 ? 'var(--ok-text)' : '#fbbf24') + ';">' + s.uptime_pct.toFixed(3) + '%</td>' +
+        '<td class="hw-mono">' + fmtDb(s.avg_pre_rx) + '</td><td class="hw-mono">' + fmtDb(s.avg_post_rx) + '</td>' +
+        '<td>' + fmtDelta(s.avg_delta_db) + '</td>' +
+        '<td><button class="time-sync-btn" onclick="openSignalTrendModal(\'' + esc(s.port_id) + '\', \'' + esc(s.switch_name + ' ' + s.port) + '\')">Trend</button></td></tr>';
+    }).join('');
+    var iEv = (d.events || []).map(function(ev) {
+      return '<tr><td><b>' + esc(ev.switch_name) + '</b> <span class="port-code">' + esc(ev.port) + '</span><div style="font-size:10.5px;color:var(--subtitle);">' + esc(ev.description) + '</div></td>' +
+        '<td class="hw-mono" style="font-size:11px;">' + esc(ev.down_at) + '</td><td class="hw-mono" style="font-size:11px;color:' + (ev.is_open ? '#f87171;font-weight:700;' : 'var(--text);') + '">' + esc(ev.up_at) + '</td>' +
+        '<td class="hw-mono">' + esc(ev.duration_str) + '</td>' +
+        '<td class="hw-mono">' + fmtDb(ev.pre_rx) + '<div style="font-size:9.8px;color:var(--subtitle);">Tx ' + fmtDb(ev.pre_tx) + '</div></td>' +
+        '<td class="hw-mono">' + fmtDb(ev.post_rx) + '<div style="font-size:9.8px;color:var(--subtitle);">Tx ' + fmtDb(ev.post_tx) + '</div></td>' +
+        '<td>' + fmtDelta(ev.signal_delta_db) + '</td>' +
+        '<td><span class="p-pill ' + (ev.is_open ? 'p-down' : 'p-up') + '">' + (ev.is_open ? 'DOWN' : esc(ev.post_status)) + '</span></td></tr>';
+    }).join('');
+    bodyEl.innerHTML =
+      '<div class="cacti-sec-title" style="margin:8px 0;"><span>Per-INFRA Port SLA &amp; Signal Comparison (' + (d.summary || []).length + ' Ports)</span>' +
+        '<span style="font-size:11px;color:var(--subtitle);margin-left:8px;">SQLite Samples: ' + ((d.db_stats && d.db_stats.infra_samples) || 0) + ' &middot; Client Records: ' + ((d.db_stats && d.db_stats.recovery_events) || 0) + '</span></div>' +
+      '<div class="hw-table-wrap" style="max-height:40vh;margin-bottom:14px;"><table class="hw-table"><thead><tr><th>Switch</th><th>Port</th><th>Description</th><th>Outages</th><th>Total Downtime</th><th>MTTR</th><th>Uptime %</th><th>Avg Pre-Rx</th><th>Avg Post-Rx</th><th>&Delta; Signal</th><th>24h</th></tr></thead><tbody>' + (iSum || '<tr><td colspan="11" style="text-align:center;color:var(--subtitle);padding:18px;">No INFRA outages logged in this range yet. Pre-down signals are now being recorded continuously in SQLite!</td></tr>') + '</tbody></table></div>' +
+      '<div class="cacti-sec-title" style="margin:8px 0;"><span>Pre-Down vs Post-Restore Outage Events (' + (d.events || []).length + ')</span></div>' +
+      '<div class="hw-table-wrap" style="max-height:42vh;"><table class="hw-table"><thead><tr><th>Switch / Port</th><th>Down At</th><th>Restored At</th><th>Duration</th><th>Before Down (Rx/Tx)</th><th>After Restore (Rx/Tx)</th><th>&Delta; dB</th><th>Status</th></tr></thead><tbody>' + (iEv || '<tr><td colspan="8" style="text-align:center;color:var(--subtitle);padding:18px;">No INFRA outage events in this date range.</td></tr>') + '</tbody></table></div>';
+  }
+
+  function _buildSparklineSvg(points, valKey, color, unit, thrVal) {
+    var vals = points.map(function(p) { return p[valKey]; }).filter(function(v) { return v !== null && v !== undefined && isFinite(v); });
+    if (!vals.length) return '<div style="padding:26px;text-align:center;color:var(--subtitle);">No trend samples collected yet (samples save automatically every 2–4 min).</div>';
+    var minV = Math.min.apply(null, vals);
+    var maxV = Math.max.apply(null, vals);
+    if (thrVal !== null && thrVal !== undefined && isFinite(thrVal)) { minV = Math.min(minV, thrVal); maxV = Math.max(maxV, thrVal); }
+    var pad = (maxV - minV) * 0.15 || 1;
+    minV -= pad; maxV += pad;
+    var W = 680, H = 170, PX = 54, PY = 18;
+    var coords = [];
+    for (var i = 0; i < points.length; i++) {
+      var v = points[i][valKey];
+      if (v === null || v === undefined || !isFinite(v)) continue;
+      var x = PX + (points.length > 1 ? (i / (points.length - 1)) * (W - PX - 16) : (W - PX) / 2);
+      var y = PY + (1 - (v - minV) / (maxV - minV)) * (H - PY * 2);
+      coords.push(x.toFixed(1) + ',' + y.toFixed(1));
+    }
+    var thrLine = '';
+    if (thrVal !== null && thrVal !== undefined && isFinite(thrVal)) {
+      var ty = PY + (1 - (thrVal - minV) / (maxV - minV)) * (H - PY * 2);
+      thrLine = '<line x1="' + PX + '" y1="' + ty.toFixed(1) + '" x2="' + (W - 12) + '" y2="' + ty.toFixed(1) + '" stroke="#ef4444" stroke-dasharray="5,4" stroke-width="1.2" />' +
+        '<text x="' + (PX + 4) + '" y="' + (ty - 4).toFixed(1) + '" fill="#fca5a5" font-size="10" font-family="monospace">Thr ' + thrVal.toFixed(2) + ' ' + unit + '</text>';
+    }
+    var avg = vals.reduce(function(a, b) { return a + b; }, 0) / vals.length;
+    return '<svg class="trend-svg" viewBox="0 0 ' + W + ' ' + H + '">' +
+      thrLine +
+      '<polyline fill="none" stroke="' + color + '" stroke-width="2.2" points="' + coords.join(' ') + '" />' +
+      '<text x="6" y="' + (PY + 4) + '" fill="#94a3b8" font-size="10" font-family="monospace">' + maxV.toFixed(1) + '</text>' +
+      '<text x="6" y="' + (H - PY + 4) + '" fill="#94a3b8" font-size="10" font-family="monospace">' + minV.toFixed(1) + '</text>' +
+    '</svg>' +
+    '<div class="hw-mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--subtitle);margin-top:8px;">' +
+      '<span>Min: <b style="color:var(--text);">' + Math.min.apply(null, vals).toFixed(2) + ' ' + unit + '</b></span>' +
+      '<span>Avg: <b style="color:' + color + ';">' + avg.toFixed(2) + ' ' + unit + '</b></span>' +
+      '<span>Max: <b style="color:var(--text);">' + Math.max.apply(null, vals).toFixed(2) + ' ' + unit + '</b></span>' +
+      '<span>Samples: ' + vals.length + '</span>' +
+    '</div>';
+  }
+
+  function openSignalTrendModal(portId, title) {
+    var ov = document.getElementById('trend-overlay');
+    if (!ov) return;
+    document.getElementById('trend-modal-title').textContent = (title || portId) + ' — 24h Optical Signal (Rx dBm)';
+    document.getElementById('trend-modal-sub').textContent = 'Source: SQLite infra_samples (last 24 hours)';
+    document.getElementById('trend-modal-body').innerHTML = 'Loading 24h trend...';
+    ov.style.display = 'flex';
+    fetch('/api/signal_trend?hours=24&port_id=' + encodeURIComponent(portId), { cache: 'no-store', credentials: 'same-origin' })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        var pts = (d && d.points) || [];
+        var thr = pts.length ? pts[pts.length - 1].thr_dbm : null;
+        document.getElementById('trend-modal-body').innerHTML = _buildSparklineSvg(pts, 'rx_dbm', '#4ade80', 'dBm', thr);
+      })
+      .catch(function() { document.getElementById('trend-modal-body').innerHTML = '<div style="color:#f87171;">Failed to load trend data.</div>'; });
+  }
+
+  function openLatencyTrendModal(kind, srcId, dstId, title) {
+    var ov = document.getElementById('trend-overlay');
+    if (!ov) return;
+    document.getElementById('trend-modal-title').textContent = (title || (srcId + ' → ' + dstId)) + ' — 24h Latency (ms)';
+    document.getElementById('trend-modal-sub').textContent = 'Source: SQLite latency_samples (last 24 hours)';
+    document.getElementById('trend-modal-body').innerHTML = 'Loading 24h latency trend...';
+    ov.style.display = 'flex';
+    fetch('/api/latency_trend?hours=24&kind=' + encodeURIComponent(kind) + '&src_id=' + encodeURIComponent(srcId) + '&dst_id=' + encodeURIComponent(dstId), { cache: 'no-store', credentials: 'same-origin' })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        var pts = (d && d.points) || [];
+        document.getElementById('trend-modal-body').innerHTML = _buildSparklineSvg(pts, 'avg_ms', '#38bdf8', 'ms', 25);
+      })
+      .catch(function() { document.getElementById('trend-modal-body').innerHTML = '<div style="color:#f87171;">Failed to load trend data.</div>'; });
+  }
+
+  function closeTrendModal() {
+    var ov = document.getElementById('trend-overlay');
+    if (ov) ov.style.display = 'none';
+  }
+
+  function renderIntegrationHealthBar(health) {
+    var bar = document.getElementById('health-bar');
+    if (!bar || !health) return;
+    var order = ['orion', 'infra', 'latency', 'cacti', 'olt', 'wireless', 'whatsapp'];
+    var pills = order.filter(function(k) { return health[k]; }).map(function(k) {
+      var h = health[k];
+      var cls = h.ok ? 'ok' : 'bad';
+      var meta = h.detail ? (' · ' + h.detail) : (h.checked_at && h.checked_at !== '-' ? (' · ' + h.checked_at) : '');
+      return '<span class="health-pill ' + cls + '" title="Last sync: ' + esc(h.checked_at || '-') + '">' +
+        '<span class="h-dot"></span><b>' + esc(h.label) + '</b>' + esc(meta) + '</span>';
+    }).join('');
+    if (pills) { bar.innerHTML = pills; bar.style.display = 'flex'; }
   }
 
   var INFRA_OPEN = false;
@@ -3991,6 +4321,7 @@
         '<td style="white-space:nowrap;">' + marginHtml + '</td>' +
         '<td style="white-space:nowrap;">' + sigPill + '</td>' +
         '<td style="white-space:nowrap;text-align:right;">' +
+          '<button class="time-sync-btn" style="margin-right:4px;" title="View 24h Optical Rx Trend" onclick="openSignalTrendModal(\'' + esc(p.id) + '\', \'' + esc(p.switch_name + ' ' + p.port) + '\')">24h</button>' +
           '<button class="time-sync-btn" ' + (swBusy ? 'disabled' : '') + ' title="Re-scan ' + esc(p.switch_name) + ' (' + esc(p.switch_ip) + ') live" onclick="fetchInfraData(true, \'' + esc(p.switch_ip) + '\')">' +
             icon(swBusy ? 'loader' : 'sync', 'ico-sm' + (swBusy ? ' spin' : '')) + ' <span>' + (swBusy ? '...' : esc(p.checked_at || 'Sync')) + '</span>' +
           '</button>' +
@@ -4244,6 +4575,7 @@
       CACTI_OPEN = false;
       OLT_OPEN = false;
       WIRELESS_OPEN = false;
+      REPORTS_OPEN = false;
     }
     _syncPageVisibility();
     updateExplorerNavBtn();
@@ -4315,7 +4647,52 @@
     }, 120);
   }
 
+  // Preserve scroll positions across INFRA re-renders (fixes scroll-reset / jitter on live refresh)
+  function _captureInfraScrollState() {
+    var bodyEl = document.getElementById('infra-page-body');
+    var tables = bodyEl ? Array.prototype.slice.call(bodyEl.querySelectorAll('.hw-table-wrap')).map(function(el) {
+      return { top: el.scrollTop, left: el.scrollLeft };
+    }) : [];
+    var drawer = bodyEl ? bodyEl.querySelector('.infra-detail-drawer') : null;
+    var mapWrap = bodyEl ? bodyEl.querySelector('.infra-map-wrap') : null;
+    return {
+      winX: window.scrollX || 0,
+      winY: window.scrollY || 0,
+      drawerTop: drawer ? drawer.scrollTop : 0,
+      mapLeft: mapWrap ? mapWrap.scrollLeft : 0,
+      mapTop: mapWrap ? mapWrap.scrollTop : 0,
+      tables: tables
+    };
+  }
+
+  function _restoreInfraScrollState(st) {
+    if (!st) return;
+    var bodyEl = document.getElementById('infra-page-body');
+    if (bodyEl) {
+      var drawer = bodyEl.querySelector('.infra-detail-drawer');
+      if (drawer) drawer.scrollTop = st.drawerTop;
+      var mapWrap = bodyEl.querySelector('.infra-map-wrap');
+      if (mapWrap) { mapWrap.scrollLeft = st.mapLeft; mapWrap.scrollTop = st.mapTop; }
+      var wraps = bodyEl.querySelectorAll('.hw-table-wrap');
+      for (var i = 0; i < wraps.length && i < st.tables.length; i++) {
+        wraps[i].scrollTop = st.tables[i].top;
+        wraps[i].scrollLeft = st.tables[i].left;
+      }
+    }
+    if (window.scrollY !== st.winY || window.scrollX !== st.winX) {
+      window.scrollTo(st.winX, st.winY);
+    }
+  }
+
+  var _origRenderInfraWrap = false;
   function renderInfraView() {
+    var _savedScroll = _captureInfraScrollState();
+    var _res = _renderInfraViewInner();
+    _restoreInfraScrollState(_savedScroll);
+    return _res;
+  }
+
+  function _renderInfraViewInner() {
     var src = INFRA_DATA || (lastGoodData && lastGoodData.infra_ports_summary) || {};
     var allPorts = (src.ports || []).filter(function(p) { return _isInfraPhysicalPort(p && p.port); });
     var switchesList = src.switches || [];
@@ -4533,7 +4910,8 @@
         '<td style="white-space:nowrap;">' + _latCellHtml(r.gr) + '</td>' +
         '<td style="white-space:nowrap;">' + _latCellHtml(r.dr) + '</td>' +
         '<td style="white-space:nowrap;">' + _latCellHtml(r.iq) + '</td>' +
-        '<td style="white-space:nowrap;"><span class="hw-mono" style="font-weight:700;color:' + bestClr + ';">' + esc(r.best_ring) + (r.best_ms !== null && r.best_ms !== undefined ? (' · ' + r.best_ms.toFixed(2) + ' ms') : '') + '</span></td>' +
+        '<td style="white-space:nowrap;"><span class="hw-mono" style="font-weight:700;color:' + bestClr + ';">' + esc(r.best_ring) + (r.best_ms !== null && r.best_ms !== undefined ? (' · ' + r.best_ms.toFixed(2) + ' ms') : '') + '</span> ' +
+          '<button class="time-sync-btn" style="margin-left:4px;padding:2px 6px;" title="24h Latency Trend" onclick="openLatencyTrendModal(\'core\', \'GR-RING\', \'' + esc(r.node_id) + '\', \'GR-RING → ' + esc(r.label) + '\')">24h</button></td>' +
       '</tr>';
     }).join('');
 
@@ -4637,6 +5015,7 @@
       CACTI_OPEN = false;
       OLT_OPEN = false;
       INFRA_OPEN = false;
+      REPORTS_OPEN = false;
     }
     _syncPageVisibility();
     updateExplorerNavBtn();
@@ -4657,6 +5036,7 @@
       CACTI_OPEN = false;
       WIRELESS_OPEN = false;
       INFRA_OPEN = false;
+      REPORTS_OPEN = false;
     }
     _syncPageVisibility();
     updateExplorerNavBtn();
@@ -4677,6 +5057,7 @@
       OLT_OPEN = false;
       WIRELESS_OPEN = false;
       INFRA_OPEN = false;
+      REPORTS_OPEN = false;
     }
     _syncPageVisibility();
     updateExplorerNavBtn();
@@ -4695,6 +5076,7 @@
       OLT_OPEN = false;
       WIRELESS_OPEN = false;
       INFRA_OPEN = false;
+      REPORTS_OPEN = false;
     }
     _syncPageVisibility();
     updateExplorerNavBtn();
@@ -5866,9 +6248,8 @@
         if (infs && infs.checked_epoch) {
           if (INFRA_DATA && infs.checked_epoch !== INFRA_DATA.checked_epoch && !INFRA_LOADING) {
             fetchInfraData(false, '');
-          } else if (INFRA_OPEN && !INFRA_LOADING) {
-            renderInfraView();
           }
+          // Skip redundant re-render when epoch is unchanged (prevents scroll jump & jitter every 5s)
         }
         var infl = data.infra_latency_summary;
         if (infl && infl.checked_epoch) {
@@ -5877,6 +6258,7 @@
             if (INFRA_OPEN && !INFRA_LOADING) renderInfraView();
           }
         }
+        if (data.integration_health) renderIntegrationHealthBar(data.integration_health);
         safeRender(data);
       })
       .catch(function(err) {

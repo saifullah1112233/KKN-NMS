@@ -273,6 +273,11 @@ def record_recovery(map_name, netobject_id, name, pop_name, down_dt, up_dt, sour
         recent_history.insert(0, entry)
         _prune_history_locked()
         _save_history_archive_locked()
+    try:
+        if "record_recovery_event_sqlite" in globals():
+            record_recovery_event_sqlite(map_name, netobject_id, name, pop_name, d_dt, up_dt, status=entry["status"], note=entry["note"], source=source)
+    except Exception:
+        pass
 
 
 def clear_recovery_history():
@@ -1753,6 +1758,52 @@ _load_component_module("u2000_olt.py")
 _load_component_module("wireless_monitor.py")
 _load_component_module("infra_ports.py")
 _load_component_module("infra_latency.py")
+_load_component_module("analytics_store.py")
+
+
+def _get_integration_health_snapshot():
+    now_ms = int(time.time() * 1000)
+
+    def _entry(label, ok, checked_at="-", checked_epoch=0, detail=""):
+        age_s = max(0, int((now_ms - int(checked_epoch)) / 1000)) if checked_epoch else None
+        return {"label": label, "ok": bool(ok), "checked_at": checked_at or "-", "age_sec": age_s, "detail": detail or ""}
+
+    cacti_s = globals().get("latest_cacti_summary") or {}
+    olt_s = globals().get("latest_olt_summary") or {}
+    wl_s = globals().get("latest_wireless_summary") or {}
+    inf_s = globals().get("latest_infra_summary") or {}
+    lat_s = globals().get("latest_infra_latency") or {}
+    wa_s = {}
+    try:
+        wa_s = get_whatsapp_status_summary()
+    except Exception:
+        pass
+
+    return {
+        "orion": _entry("Orion SWIS", bool(latest_data.get("checked_at") and latest_data.get("checked_at") != "-"), latest_data.get("checked_at", "-")),
+        "infra": _entry("INFRA Ports", bool(inf_s.get("ok", True)) and (inf_s.get("total_ports", 0) > 0), inf_s.get("checked_at", "-"), inf_s.get("checked_epoch", 0), f"{inf_s.get('scanned_switches',0)}/{inf_s.get('total_switches',0)} sw"),
+        "latency": _entry("Latency", bool(lat_s.get("ok", True)) and (lat_s.get("total_pops", 0) > 0), lat_s.get("checked_at", "-"), lat_s.get("checked_epoch", 0), f"{lat_s.get('total_pops',0)} POPs"),
+        "cacti": _entry("Cacti", bool(cacti_s.get("ok", False)), cacti_s.get("checked_at", "-"), cacti_s.get("checked_epoch", 0)),
+        "olt": _entry("U2000 OLT", bool(olt_s.get("ok", False)), olt_s.get("checked_at", "-"), olt_s.get("checked_epoch", 0)),
+        "wireless": _entry("Wireless", bool(wl_s.get("ok", False)), wl_s.get("checked_at", "-"), wl_s.get("checked_epoch", 0)),
+        "whatsapp": _entry("WhatsApp", wa_s.get("state") not in ("qr_wait", "error"), wa_s.get("state", "-")),
+    }
+
+
+def _rotate_autostart_log_if_big():
+    log_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "orion_autostart.log")
+    try:
+        if os.path.exists(log_p) and os.path.getsize(log_p) > 5 * 1024 * 1024:
+            bak_p = log_p + ".1"
+            if os.path.exists(bak_p):
+                os.remove(bak_p)
+            with open(log_p, "r", encoding="utf-8", errors="ignore") as f:
+                tail = f.readlines()[-2000:]
+            with open(bak_p, "w", encoding="utf-8") as f:
+                f.writelines(tail)
+            open(log_p, "w", encoding="utf-8").close()
+    except Exception:
+        pass
 
 # ---------- local web server ----------
 
@@ -2117,6 +2168,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path.startswith("/data.json"):
                 payload_out = dict(latest_data)
                 payload_out["auth_enabled"] = _is_dashboard_auth_enabled()
+                try:
+                    payload_out["integration_health"] = _get_integration_health_snapshot()
+                    payload_out["acks"] = get_all_acks()
+                except Exception:
+                    pass
                 self._write_maybe_gzip(
                     json.dumps(payload_out).encode("utf-8"),
                     "application/json; charset=utf-8",
@@ -2246,6 +2302,57 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 force = (qs.get("force") or ["0"])[0] == "1"
                 res = get_infra_latency_full_data(force=force)
                 self._send_json(res, status=200)
+            elif self.path.startswith("/api/analytics_report"):
+                parsed = urllib.parse.urlparse(self.path)
+                qs = urllib.parse.parse_qs(parsed.query)
+                res = get_analytics_report(
+                    scope=(qs.get("scope") or ["infra"])[0],
+                    preset=(qs.get("preset") or ["30d"])[0],
+                    date_from=(qs.get("from") or [""])[0],
+                    date_to=(qs.get("to") or [""])[0],
+                    q=(qs.get("q") or [""])[0],
+                    port_id=(qs.get("port_id") or [""])[0],
+                )
+                self._send_json(res, status=200)
+            elif self.path.startswith("/api/export_analytics_excel"):
+                parsed = urllib.parse.urlparse(self.path)
+                qs = urllib.parse.parse_qs(parsed.query)
+                data_bytes, ctype, fname = export_analytics_excel_bytes(
+                    scope=(qs.get("scope") or ["infra"])[0],
+                    preset=(qs.get("preset") or ["30d"])[0],
+                    date_from=(qs.get("from") or [""])[0],
+                    date_to=(qs.get("to") or [""])[0],
+                    q=(qs.get("q") or [""])[0],
+                    port_id=(qs.get("port_id") or [""])[0],
+                )
+                self.send_response(200)
+                self.send_header("Content-type", ctype)
+                self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+                self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+                self.end_headers()
+                self.wfile.write(data_bytes)
+            elif self.path.startswith("/api/signal_trend"):
+                parsed = urllib.parse.urlparse(self.path)
+                qs = urllib.parse.parse_qs(parsed.query)
+                res = get_signal_trend(
+                    port_id=(qs.get("port_id") or [""])[0],
+                    hours=int((qs.get("hours") or ["24"])[0] or 24),
+                )
+                self._send_json(res, status=200)
+            elif self.path.startswith("/api/latency_trend"):
+                parsed = urllib.parse.urlparse(self.path)
+                qs = urllib.parse.parse_qs(parsed.query)
+                res = get_latency_trend(
+                    kind=(qs.get("kind") or ["core"])[0],
+                    src_id=(qs.get("src_id") or ["GR-RING"])[0],
+                    dst_id=(qs.get("dst_id") or [""])[0],
+                    hours=int((qs.get("hours") or ["24"])[0] or 24),
+                )
+                self._send_json(res, status=200)
+            elif self.path.startswith("/api/integration_health"):
+                self._send_json({"ok": True, "health": _get_integration_health_snapshot()}, status=200)
+            elif self.path.startswith("/api/acks"):
+                self._send_json({"ok": True, "acks": get_all_acks()}, status=200)
             elif self.path.startswith("/api/export_infra_excel"):
                 parsed = urllib.parse.urlparse(self.path)
                 qs = urllib.parse.parse_qs(parsed.query)
@@ -2479,6 +2586,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     raise ValueError("too large")
                 payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
                 res = delete_wireless_client(payload.get("id"))
+            elif self.path.startswith("/api/ack"):
+                length = int(self.headers.get("Content-Length") or 0)
+                if length > 10000:
+                    raise ValueError("too large")
+                payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                sess_user = _get_session_user_from_headers(self.headers) or "NOC"
+                ok_a, err_a = set_item_ack(
+                    item_id=payload.get("id"),
+                    action=payload.get("action") or "ack",
+                    ack_by=payload.get("ack_by") or sess_user,
+                    reason=payload.get("reason") or "",
+                    snooze_min=payload.get("snooze_min") or 0,
+                )
+                res = {"ok": ok_a, "error": err_a, "acks": get_all_acks()}
             else:
                 res = {"ok": False, "error": "not found"}
         except Exception as e:
@@ -2553,6 +2674,11 @@ def main():
 
     load_state()
     load_notes()
+    _rotate_autostart_log_if_big()
+    try:
+        init_analytics_store()
+    except Exception as _ae:
+        print(f"[analytics init warning] {_ae}")
 
     print("\nLogging into web console (for map membership)...")
     web_session = web_login(username, password)

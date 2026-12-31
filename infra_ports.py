@@ -921,6 +921,11 @@ def poll_infra_ports_once(single_ip=None):
 
     _save_infra_state()
     try:
+        if "record_infra_scan_sqlite" in globals():
+            record_infra_scan_sqlite(summary.get("ports") or [])
+    except Exception:
+        pass
+    try:
         latest_data["infra_ports_summary"] = get_infra_ports_summary_for_poll()
     except Exception:
         pass
