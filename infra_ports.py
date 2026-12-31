@@ -96,7 +96,13 @@ def _safe_int(text_val):
 _infra_lock = threading.Lock()
 _infra_exec_lock = threading.Lock()
 _infra_by_switch = {}           # ip -> per-switch scan record
-_infra_auto_excluded_ips = set()  # any IP that ever throws ConnectAuthError is blocked forever
+_infra_auto_excluded_ips = set()  # any non-core IP that throws exact ConnectAuthError
+_PROTECTED_CORE_SWITCH_IPS = {
+    "10.251.100.1",  # LHE-1501JH-GR (GR-RING)
+    "10.252.100.1",  # LHE-1501JH-IQ (IQ-RING)
+    "10.253.100.1",  # LHE-1501JH-DR (DR-RING)
+    "10.250.100.1",  # LHE-1501JH-RS2
+}
 _infra_last_excel_ts = 0.0
 _infra_last_excel_file = ""
 _infra_last_excel_at = "-"
@@ -128,7 +134,9 @@ latest_infra_summary = {
 
 def _is_excluded_switch(ip, name="", machine_type=""):
     ip = (ip or "").strip()
-    if ip in _EXCLUDED_SWITCH_IPS or ip in _infra_auto_excluded_ips:
+    if ip in _EXCLUDED_SWITCH_IPS:
+        return True
+    if ip in _infra_auto_excluded_ips and ip not in _PROTECTED_CORE_SWITCH_IPS:
         return True
     for txt in (name, machine_type):
         if txt and _EXCLUDED_NAME_RE.search(txt):
@@ -155,7 +163,10 @@ def _load_infra_state():
             return
         auto_ex = raw.get("auto_excluded_ips")
         if isinstance(auto_ex, list):
-            _infra_auto_excluded_ips = {str(x).strip() for x in auto_ex if x}
+            _infra_auto_excluded_ips = {
+                str(x).strip() for x in auto_ex
+                if x and str(x).strip() not in _PROTECTED_CORE_SWITCH_IPS
+            }
         _infra_last_excel_ts = float(raw.get("last_excel_ts") or 0.0)
         _infra_last_excel_file = str(raw.get("last_excel_file") or "")
         _infra_last_excel_at = str(raw.get("last_excel_at") or "-")
@@ -330,8 +341,8 @@ def _scan_single_switch_infra(sw_meta, sw_user, sw_pass):
                     pass
     except Exception as e:
         err_s = str(e)
-        is_auth = ("ConnectAuthError" in type(e).__name__) or ("auth" in err_s.lower()) or ("authentication" in err_s.lower())
-        if is_auth:
+        is_auth = ("ConnectAuthError" in type(e).__name__)
+        if is_auth and ip not in _PROTECTED_CORE_SWITCH_IPS:
             with _infra_lock:
                 _infra_auto_excluded_ips.add(ip)
         return {

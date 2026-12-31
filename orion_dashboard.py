@@ -204,6 +204,8 @@ _web_credentials = (None, None)  # (username, password) saved for automatic web 
 # ---- syslog fast-notify state (separate from the Orion-polling state above) ----
 state_lock = threading.Lock()
 fast_notified_keys = {}     # key -> timestamp, keys already fast-notified, awaiting Orion confirmation
+_fast_notify_cooldown = {}  # key -> last notify timestamp (stops toast/log spam on flapping ports)
+FAST_NOTIFY_COOLDOWN_SEC = 60
 _iface_resolve_cache = {}   # (pop, iface_name) -> (map_name, iface_id, description, timestamp, ok)
 
 # ---- flap damping state (poll_loop ke andar hi, single-thread, lock ki zarurat nahi) ----
@@ -1385,9 +1387,12 @@ def _handle_syslog_line(raw_line):
 
     key = f"{map_name}|I:{iid}"
     do_notify = False
+    now_t = time.time()
     with state_lock:
-        if key not in previous_down_keys and key not in fast_notified_keys:
-            fast_notified_keys[key] = time.time()
+        last_t = _fast_notify_cooldown.get(key, 0.0)
+        if key not in previous_down_keys and key not in fast_notified_keys and (now_t - last_t) >= FAST_NOTIFY_COOLDOWN_SEC:
+            fast_notified_keys[key] = now_t
+            _fast_notify_cooldown[key] = now_t
             do_notify = True
     if do_notify:
         name = desc or iface

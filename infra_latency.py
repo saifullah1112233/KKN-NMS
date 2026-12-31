@@ -119,7 +119,15 @@ _LATENCY_EDGES = [
     ("SC", "AI"), ("AI", "SB"),
 ]
 
+# Fallback IPs for ge-*-only switches that may not appear after et/xe-only filter in infra_ports
+_FALLBACK_SWITCH_IPS = {
+    "LHE-1511PG-W1": "10.246.30.2",
+    "SHAHCOM-SW": "10.252.100.14",
+    "LHE-1505MB-W1": "10.15.15.2",
+}
+
 _LOSS_RE = re.compile(r"(\d+(?:\.\d+)?)%\s*packet\s*loss", re.IGNORECASE)
+_NO_ROUTE_RE = re.compile(r"(?:no route to host|network is unreachable)", re.IGNORECASE)
 _RTT_RE = re.compile(
     r"(?:rtt|round-trip)\s+min/avg/max/(?:mdev|stddev)\s*=\s*([\d.]+)/([\d.]+)/([\d.]+)",
     re.IGNORECASE,
@@ -149,6 +157,15 @@ def _edge_key(a, b):
 def _parse_junos_ping(raw_out):
     """Parses both Junos Evolved (ACX7100) and Classic Junos (ACX710/EX2300) ping output."""
     txt = raw_out or ""
+    if _NO_ROUTE_RE.search(txt):
+        return {
+            "ok": False,
+            "min_ms": None,
+            "avg_ms": None,
+            "max_ms": None,
+            "loss_pct": None,
+            "status": "no_route",
+        }
     loss_m = _LOSS_RE.search(txt)
     rtt_m = _RTT_RE.search(txt)
     loss_pct = float(loss_m.group(1)) if loss_m else None
@@ -158,7 +175,7 @@ def _parse_junos_ping(raw_out):
         max_ms = round(float(rtt_m.group(3)), 2)
         if loss_pct is None:
             loss_pct = 0.0
-        st = "loss" if loss_pct >= 50 else ("warn" if (loss_pct > 0 or avg_ms >= 20) else ("elevated" if avg_ms >= 10 else "ok"))
+        st = _classify_latency_status(avg_ms, loss_pct)
         return {
             "ok": True,
             "min_ms": min_ms,
@@ -217,29 +234,45 @@ def _save_infra_latency_state():
 
 
 def _build_switch_ip_lookup():
-    """Builds uppercase switch_name -> IP map from infra_ports state + core switches."""
+    """Builds uppercase switch_name -> IP map from infra_ports state, core switches, fallback table, and Orion SWIS.
+    Only excludes hard-blocked routers/QFX/BNG (_EXCLUDED_SWITCH_IPS), not transient auto_excluded_ips."""
+    def _hard_excluded(ip):
+        return (ip or "").strip() in _EXCLUDED_SWITCH_IPS
+
     lookup = {}
     for c in _CORE_RING_SWITCHES:
         lookup[c["name"].upper()] = c["ip"]
+    for nm, ip in _FALLBACK_SWITCH_IPS.items():
+        if not _hard_excluded(ip):
+            lookup.setdefault(nm.upper(), ip)
     try:
         with _infra_lock:
             snap = dict(latest_infra_summary)
         for sw in (snap.get("switches") or []):
             nm = (sw.get("name") or "").strip().upper()
             ip = (sw.get("ip") or "").strip()
-            if nm and ip and not _is_excluded_switch(ip, nm):
+            if nm and ip and not _hard_excluded(ip):
                 lookup[nm] = ip
         for p in (snap.get("ports") or []):
             nm = (p.get("switch_name") or "").strip().upper()
             ip = (p.get("switch_ip") or "").strip()
-            if nm and ip and nm not in lookup and not _is_excluded_switch(ip, nm):
+            if nm and ip and nm not in lookup and not _hard_excluded(ip):
                 lookup[nm] = ip
-        # Also include _infra_by_switch entries (including switches that only have cached/down ports)
         with _infra_lock:
             by_sw = dict(_infra_by_switch)
         for ip, rec in by_sw.items():
             nm = ((rec or {}).get("name") or "").strip().upper()
-            if nm and ip and nm not in lookup and not _is_excluded_switch(ip, nm):
+            if nm and ip and nm not in lookup and not _hard_excluded(ip):
+                lookup[nm] = ip
+    except Exception:
+        pass
+    # Also resolve any missing POP switches directly from Orion SWIS (covers ge-*-only switches)
+    try:
+        rows = swis_query("SELECT Caption, IPAddress FROM Orion.Nodes WHERE Vendor LIKE '%Juniper%'") or []
+        for r in rows:
+            nm = (r.get("Caption") or "").strip().upper()
+            ip = (r.get("IPAddress") or "").strip()
+            if nm and ip and nm not in lookup and not _hard_excluded(ip):
                 lookup[nm] = ip
     except Exception:
         pass
@@ -298,7 +331,8 @@ def _run_batch_pings_from_switch(src_ip, targets, sw_user, sw_pass):
             try:
                 out = dev.cli(f"ping {t_ip} rapid count {INFRA_LATENCY_PING_COUNT} wait 1", warning=False)
                 parsed = _parse_junos_ping(out)
-                parsed["status"] = _classify_latency_status(parsed["avg_ms"], parsed["loss_pct"])
+                if parsed["status"] != "no_route":
+                    parsed["status"] = _classify_latency_status(parsed["avg_ms"], parsed["loss_pct"])
                 parsed["checked_at"] = datetime.now().strftime("%H:%M:%S")
                 results[t_ip] = parsed
             except Exception as pe:

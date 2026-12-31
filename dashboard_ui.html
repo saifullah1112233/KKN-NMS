@@ -3666,6 +3666,12 @@
 
   var INFRA_LATENCY_DATA = null;
   var INFRA_LATENCY_LOADING = false;
+  var INFRA_LAT_FILTER = 'all';   // all | high | loss
+
+  function setInfraLatFilter(f) {
+    INFRA_LAT_FILTER = (INFRA_LAT_FILTER === f && f !== 'all') ? 'all' : f;
+    renderInfraView();
+  }
 
   function _getInfraLatSrc() {
     return INFRA_LATENCY_DATA || (lastGoodData && lastGoodData.infra_latency_summary) || {};
@@ -3673,6 +3679,7 @@
 
   function _latStatusColor(st, avgMs) {
     if (st === 'self') return '#60a5fa';
+    if (st === 'no_route') return '#94a3b8';
     if (st === 'timeout' || st === 'loss' || st === 'unreachable') return '#f87171';
     if (st === 'high' || (avgMs !== null && avgMs !== undefined && avgMs >= 25)) return '#f87171';
     if (st === 'warn' || (avgMs !== null && avgMs !== undefined && avgMs >= 10)) return '#fbbf24';
@@ -3683,6 +3690,7 @@
   function _fmtLatMs(entry) {
     if (!entry) return '-';
     if (entry.status === 'self') return '0.0 ms';
+    if (entry.status === 'no_route') return 'No Route';
     if (entry.avg_ms !== null && entry.avg_ms !== undefined) {
       var s = entry.avg_ms.toFixed(1) + ' ms';
       if (entry.loss_pct && entry.loss_pct > 0) s += ' (' + entry.loss_pct + '% loss)';
@@ -4101,7 +4109,7 @@
           lClr = _latStatusColor(edgeLat.status, edgeLat.avg_ms);
           latTxt = (edgeLat.avg_ms !== null && edgeLat.avg_ms !== undefined)
             ? (edgeLat.avg_ms.toFixed(1) + ' ms' + (edgeLat.loss_pct > 0 ? '!' : ''))
-            : (edgeLat.status === 'timeout' ? 'T/O' : '');
+            : (edgeLat.status === 'timeout' ? 'T/O' : (edgeLat.status === 'no_route' ? '' : ''));
         }
         var pClr = opt.length ? _statusStrokeColor(st) : lClr;
         if (pillTxt && latTxt) {
@@ -4322,9 +4330,15 @@
     var latBtn = document.getElementById('infra-lat-btn');
     if (latBtn) {
       var lSrcBtn = _getInfraLatSrc();
+      var lEdgesObj = lSrcBtn.edges || {};
+      var lAlertCnt = Object.keys(lEdgesObj).filter(function(k) {
+        var ev = lEdgesObj[k];
+        return ev && ev.status !== 'no_route' && (ev.status === 'high' || ev.status === 'loss' || ev.status === 'timeout' || (ev.loss_pct && ev.loss_pct > 0));
+      }).length;
+      var lBadge = lAlertCnt > 0 ? (' <span class="nav-alert-badge warn">' + lAlertCnt + '</span>') : '';
       latBtn.classList.toggle('active-mode', INFRA_VIEW_MODE === 'latency');
       latBtn.innerHTML = icon(INFRA_LATENCY_LOADING ? 'loader' : 'activity', 'ico-sm' + (INFRA_LATENCY_LOADING ? ' spin' : '')) +
-        ' <span>Latency Matrix (GR/DR/IQ)' + (lSrcBtn.checked_at && lSrcBtn.checked_at !== '-' ? (' · ' + lSrcBtn.checked_at) : '') + '</span>';
+        ' <span>Latency Matrix (GR/DR/IQ)' + (lSrcBtn.checked_at && lSrcBtn.checked_at !== '-' ? (' · ' + lSrcBtn.checked_at) : '') + '</span>' + lBadge;
     }
     var xlBtn = document.getElementById('infra-excel-btn');
     if (xlBtn) {
@@ -4438,6 +4452,13 @@
 
     var fMatrix = matrix.filter(function(r) {
       if (INFRA_SWITCH_FILTER !== 'all' && r.switch_ip !== INFRA_SWITCH_FILTER) return false;
+      if (INFRA_LAT_FILTER === 'high') {
+        var hasHigh = ['gr', 'dr', 'iq'].some(function(k) { return r[k] && r[k].avg_ms !== null && r[k].avg_ms >= 15; });
+        if (!hasHigh) return false;
+      } else if (INFRA_LAT_FILTER === 'loss') {
+        var hasLoss = ['gr', 'dr', 'iq'].some(function(k) { return r[k] && r[k].status !== 'no_route' && (r[k].status === 'timeout' || r[k].status === 'loss' || (r[k].loss_pct && r[k].loss_pct > 0)); });
+        if (!hasLoss) return false;
+      }
       if (!toks.length) return true;
       var hay = (r.label + ' ' + r.node_id + ' ' + r.switch_name + ' ' + r.switch_ip).toLowerCase();
       return toks.every(function(t) { return hay.indexOf(t) >= 0; });
@@ -4447,22 +4468,26 @@
       var nA = _INFRA_NODE_BY_ID[e.src_id];
       var nB = _INFRA_NODE_BY_ID[e.dst_id];
       if (INFRA_SWITCH_FILTER !== 'all' && e.src_ip !== INFRA_SWITCH_FILTER && e.dst_ip !== INFRA_SWITCH_FILTER) return false;
+      if (INFRA_LAT_FILTER === 'high' && !(e.avg_ms !== null && e.avg_ms >= 15)) return false;
+      if (INFRA_LAT_FILTER === 'loss' && !(e.status !== 'no_route' && (e.status === 'timeout' || e.status === 'loss' || (e.loss_pct && e.loss_pct > 0)))) return false;
       if (!toks.length) return true;
       var hay = ((nA ? nA.label : e.src_id) + ' ' + (nB ? nB.label : e.dst_id) + ' ' + e.src_ip + ' ' + e.dst_ip).toLowerCase();
       return toks.every(function(t) { return hay.indexOf(t) >= 0; });
     }).sort(function(a, b) {
-      var av = (a.avg_ms === null || a.avg_ms === undefined) ? 9999 : a.avg_ms;
-      var bv = (b.avg_ms === null || b.avg_ms === undefined) ? 9999 : b.avg_ms;
+      var av = (a.status === 'no_route') ? -1 : ((a.avg_ms === null || a.avg_ms === undefined) ? 9999 : a.avg_ms);
+      var bv = (b.status === 'no_route') ? -1 : ((b.avg_ms === null || b.avg_ms === undefined) ? 9999 : b.avg_ms);
       return bv - av;
     });
 
     function avgRing(key) {
-      var vals = matrix.map(function(r) { return r[key] && r[key].status !== 'self' ? r[key].avg_ms : null; }).filter(function(v) { return v !== null && v !== undefined; });
+      var vals = matrix.map(function(r) { return r[key] && r[key].status !== 'self' && r[key].status !== 'no_route' ? r[key].avg_ms : null; }).filter(function(v) { return v !== null && v !== undefined; });
       if (!vals.length) return '-';
       var sum = vals.reduce(function(a, b) { return a + b; }, 0);
       return (sum / vals.length).toFixed(2) + ' ms';
     }
-    var issueLinks = edgeList.filter(function(e) { return e.status === 'high' || e.status === 'loss' || e.status === 'timeout' || e.status === 'warn' || (e.loss_pct && e.loss_pct > 0); }).length;
+    var issueLinks = edgeList.filter(function(e) { return e.status !== 'no_route' && (e.status === 'high' || e.status === 'loss' || e.status === 'timeout' || (e.loss_pct && e.loss_pct > 0)); }).length;
+    var highCnt = edgeList.filter(function(e) { return e.avg_ms !== null && e.avg_ms >= 15; }).length;
+    var lossCnt = edgeList.filter(function(e) { return e.status !== 'no_route' && (e.status === 'timeout' || e.status === 'loss' || (e.loss_pct && e.loss_pct > 0)); }).length;
 
     var kpiHtml = '<div class="cacti-tree-cards" style="margin-bottom:12px;">' +
       '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Core Ring Sweep</div>' +
@@ -4484,9 +4509,14 @@
 
     var hdrBar = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
       '<div class="cacti-sec-title">' + icon('activity', 'ico-lg') + ' <span>POP Latency to GR-RING / DR-RING / IQ-RING (' + fMatrix.length + ' POPs)</span></div>' +
-      '<button class="time-sync-btn" ' + (INFRA_LATENCY_LOADING ? 'disabled' : '') + ' onclick="fetchInfraLatency(true)">' +
-        icon(INFRA_LATENCY_LOADING ? 'loader' : 'sync', 'ico-sm' + (INFRA_LATENCY_LOADING ? ' spin' : '')) +
-        ' <span>' + (INFRA_LATENCY_LOADING ? 'Pinging All POPs...' : 'Refresh Latency Now') + '</span></button>' +
+      '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+        '<div class="exp-cat-pill' + (INFRA_LAT_FILTER === 'all' ? ' active' : '') + '" onclick="setInfraLatFilter(\'all\')">All (' + edgeList.length + ')</div>' +
+        '<div class="exp-cat-pill' + (INFRA_LAT_FILTER === 'high' ? ' active' : '') + '" onclick="setInfraLatFilter(\'high\')">High &ge;15ms (' + highCnt + ')</div>' +
+        '<div class="exp-cat-pill' + (INFRA_LAT_FILTER === 'loss' ? ' active' : '') + '" onclick="setInfraLatFilter(\'loss\')">Loss / T/O (' + lossCnt + ')</div>' +
+        '<button class="time-sync-btn" ' + (INFRA_LATENCY_LOADING ? 'disabled' : '') + ' onclick="fetchInfraLatency(true)">' +
+          icon(INFRA_LATENCY_LOADING ? 'loader' : 'sync', 'ico-sm' + (INFRA_LATENCY_LOADING ? ' spin' : '')) +
+          ' <span>' + (INFRA_LATENCY_LOADING ? 'Pinging All POPs...' : 'Refresh Latency Now') + '</span></button>' +
+      '</div>' +
     '</div>';
 
     if (!matrix.length) {
