@@ -481,6 +481,352 @@ def _clip_overlap_sec(down_ts, up_ts, win_start_ts, win_end_ts, fallback_dur=0):
     return max(0, min(int(fallback_dur or 0), int(max(0.0, win_end_ts - win_start_ts))))
 
 
+# Pretty POP names synced with dashboard_ui.html INFRA_MAP_NODES
+_POP_PRETTY_NAMES = {
+    "IQ": "IQ-RING", "IQ-RING": "IQ-RING",
+    "GR": "GR-RING", "GR-RING": "GR-RING",
+    "DR": "DR-RING", "DR-RING": "DR-RING",
+    "RS2": "RS2", "RS1": "RS1",
+    "ZC": "Wahdat Road",
+    "CP": "Central Plaza",
+    "KM": "Kareem Market",
+    "AS": "Nawab Town",
+    "SK": "ShahKom",
+    "LP": "Lahore Plaza",
+    "DT": "Dubai Town",
+    "AP": "Adda Plot",
+    "SI": "Sunder",
+    "HO": "Walton",
+    "BA": "Khan Tower",
+    "RA": "Royal Arcade",
+    "HP": "Haji Park",
+    "PG": "Paragon",
+    "GM": "Gajjumata",
+    "RM": "Lidher",
+    "SA": "Soyasal",
+    "BN": "Bahria-Nashamen",
+    "MB": "Mustafabd",
+    "TH": "Theater",
+    "FS": "Four Star",
+    "AM": "Aljannat Mall",
+    "DW": "Darogawala",
+    "MC": "Devis",
+    "MP": "Mughalpura",
+    "GS": "Ghoray Shah",
+    "SB": "ShadBagh",
+    "SC": "Jain Mandir",
+    "AI": "SabziMandi",
+}
+
+_PEER_DESC_RE = re.compile(
+    r"INFRA_METRO_([A-Z0-9-]+)_((?:ET|XE|GE)-\d+/\d+/\d+(?::\d+)?)(?:_|$)",
+    re.IGNORECASE,
+)
+
+
+def _switch_short_code(sw_name):
+    s = str(sw_name or "").strip().upper()
+    if not s:
+        return "UNKNOWN"
+    ring_map = {
+        "LHE-1501JH-GR": "GR-RING",
+        "LHE-1501JH-DR": "DR-RING",
+        "LHE-1501JH-IQ": "IQ-RING",
+        "LHE-1501JH-RS2": "RS2",
+        "LHE-1501JH-RS1": "RS1",
+        "SHAHCOM-SW": "SK-SW",
+        "BAHRIA-NASHEMAN-W1": "BN-W1",
+        "LHE-SHAD-BAGH-M1": "SB-M1",
+        "LHE-KKN-TH-W1": "TH-W1",
+    }
+    if s in ring_map:
+        return ring_map[s]
+    m = re.match(r"^LHE-\d+([A-Z]{2,3})-([A-Z]\d+)$", s)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}"
+    return re.sub(r"^LHE-\d+", "", s) or s
+
+
+def _pop_label_from_code(code):
+    c = str(code or "").strip().upper()
+    if not c:
+        return "-"
+    if c in _POP_PRETTY_NAMES:
+        return _POP_PRETTY_NAMES[c]
+    base = c.split("-", 1)[0]
+    pretty = _POP_PRETTY_NAMES.get(base)
+    if pretty and pretty != c:
+        return f"{pretty} ({c})"
+    return c
+
+
+def _parse_peer_endpoint(desc):
+    parts = str(desc or "").split("|")
+    for p in parts:
+        seg = p.strip()
+        up = seg.upper()
+        if not up or up.startswith("INFRA_MGMT_") or up.startswith("MGMT_"):
+            continue
+        m = _PEER_DESC_RE.search(seg)
+        if m:
+            peer_code = m.group(1).upper()
+            peer_port = m.group(2).lower()
+            return peer_code, peer_port
+    return None, None
+
+
+def _merge_interval_seconds(intervals, win_start, win_end):
+    """Computes union duration (seconds) of overlapping [start, end] outage intervals clipped to window."""
+    clipped = []
+    for s, e in intervals:
+        if s is None or e is None:
+            continue
+        lo = max(float(s), float(win_start))
+        hi = min(float(e), float(win_end))
+        if hi > lo:
+            clipped.append((lo, hi))
+    if not clipped:
+        return 0
+    clipped.sort(key=lambda x: x[0])
+    merged = [clipped[0]]
+    for lo, hi in clipped[1:]:
+        p_lo, p_hi = merged[-1]
+        if lo <= p_hi:
+            merged[-1] = (p_lo, max(p_hi, hi))
+        else:
+            merged.append((lo, hi))
+    return int(sum(hi - lo for lo, hi in merged))
+
+
+def _build_paired_infra_data(raw_events, ts_f, ts_t, window_sec, now_ts):
+    """Groups INFRA outage events into canonical bidirectional physical link pairs (A <-> B)."""
+    PAIR_MATCH_TOLERANCE_SEC = 600.0  # 10 min tolerance covers staggered polls / switch reloads
+    pairs = {}
+
+    for ev in raw_events:
+        my_code = _switch_short_code(ev["switch_name"])
+        my_port = str(ev["port"] or "").strip().lower()
+        peer_code, peer_port = _parse_peer_endpoint(ev["description"])
+        my_ep = (my_code, my_port)
+        if peer_code and peer_port and (peer_code, peer_port) != my_ep:
+            peer_ep = (peer_code, peer_port)
+            ep_a, ep_b = sorted([my_ep, peer_ep])
+            pair_key = f"{ep_a[0]}:{ep_a[1]}<->{ep_b[0]}:{ep_b[1]}"
+            is_dual = True
+            side = "a" if my_ep == ep_a else "b"
+        else:
+            ep_a, ep_b = my_ep, None
+            pair_key = f"{my_code}:{my_port}"
+            is_dual = False
+            side = "a"
+
+        p = pairs.setdefault(pair_key, {
+            "pair_key": pair_key,
+            "is_dual": is_dual,
+            "ep_a": ep_a,
+            "ep_b": ep_b,
+            "evs_a": [],
+            "evs_b": [],
+            "intervals": [],
+            "meta_a": None,
+            "meta_b": None,
+        })
+        ev_copy = dict(ev)
+        ev_copy["_down_ts"] = float(ev.get("_down_ts") or now_ts)
+        ev_copy["_end_ts"] = float(ev.get("_end_ts") or now_ts)
+        if side == "a":
+            p["evs_a"].append(ev_copy)
+            if p["meta_a"] is None:
+                p["meta_a"] = {
+                    "switch_name": ev["switch_name"],
+                    "switch_ip": ev["switch_ip"],
+                    "port": ev["port"],
+                    "port_id": ev["port_id"],
+                    "description": ev["description"],
+                }
+        else:
+            p["evs_b"].append(ev_copy)
+            if p["meta_b"] is None:
+                p["meta_b"] = {
+                    "switch_name": ev["switch_name"],
+                    "switch_ip": ev["switch_ip"],
+                    "port": ev["port"],
+                    "port_id": ev["port_id"],
+                    "description": ev["description"],
+                }
+        p["intervals"].append((ev_copy["_down_ts"], ev_copy["_end_ts"]))
+
+    def _side_summary(ep, evs, meta):
+        if ep is None:
+            return None
+        code, port = ep
+        label = _pop_label_from_code(code)
+        pre_rxs = [e["pre_rx"] for e in evs if e.get("pre_rx") is not None and e["pre_rx"] > -39]
+        post_rxs = [e["post_rx"] for e in evs if e.get("post_rx") is not None and e["post_rx"] > -39]
+        pre_txs = [e["pre_tx"] for e in evs if e.get("pre_tx") is not None]
+        post_txs = [e["post_tx"] for e in evs if e.get("post_tx") is not None]
+        avg_pre = round(sum(pre_rxs) / len(pre_rxs), 2) if pre_rxs else None
+        avg_post = round(sum(post_rxs) / len(post_rxs), 2) if post_rxs else None
+        avg_delta = round(avg_post - avg_pre, 2) if (avg_pre is not None and avg_post is not None) else None
+        return {
+            "code": code,
+            "label": label,
+            "switch_name": meta["switch_name"] if meta else code,
+            "switch_ip": meta["switch_ip"] if meta else "",
+            "port": meta["port"] if meta else port,
+            "port_id": meta["port_id"] if meta else "",
+            "description": meta["description"] if meta else "",
+            "has_data": len(evs) > 0,
+            "outages": len(evs),
+            "open_now": any(e["is_open"] for e in evs),
+            "avg_pre_rx": avg_pre,
+            "avg_post_rx": avg_post,
+            "avg_pre_tx": round(sum(pre_txs) / len(pre_txs), 2) if pre_txs else None,
+            "avg_post_tx": round(sum(post_txs) / len(post_txs), 2) if post_txs else None,
+            "avg_delta_db": avg_delta,
+        }
+
+    def _event_side_obj(ev):
+        if ev is None:
+            return None
+        return {
+            "id": ev["id"],
+            "port_id": ev["port_id"],
+            "switch_name": ev["switch_name"],
+            "switch_ip": ev["switch_ip"],
+            "port": ev["port"],
+            "description": ev["description"],
+            "down_at": ev["down_at"],
+            "up_at": ev["up_at"],
+            "duration_sec": ev["duration_sec"],
+            "duration_str": ev["duration_str"],
+            "is_open": ev["is_open"],
+            "pre_tx": ev["pre_tx"],
+            "pre_rx": ev["pre_rx"],
+            "pre_thr": ev["pre_thr"],
+            "pre_status": ev["pre_status"],
+            "post_tx": ev["post_tx"],
+            "post_rx": ev["post_rx"],
+            "post_thr": ev["post_thr"],
+            "post_status": ev["post_status"],
+            "signal_delta_db": ev["signal_delta_db"],
+        }
+
+    paired_summary = []
+    paired_events = []
+
+    for p in pairs.values():
+        sa = _side_summary(p["ep_a"], p["evs_a"], p["meta_a"])
+        sb = _side_summary(p["ep_b"], p["evs_b"], p["meta_b"])
+        if sb:
+            pair_label = f"{sa['label']} \u2194 {sb['label']}"
+            port_pair = f"{sa['port']} \u2194 {sb['port']}"
+        else:
+            desc_short = (sa.get("description") or "").split("|")[0].strip()
+            pair_label = f"{sa['label']} ({sa['port']})"
+            port_pair = desc_short or sa["port"]
+
+        # Greedy closest-time 1-to-1 matching between evs_a and evs_b
+        evs_a = sorted(p["evs_a"], key=lambda x: x["_down_ts"])
+        evs_b = sorted(p["evs_b"], key=lambda x: x["_down_ts"])
+        candidates = []
+        for ia, ea in enumerate(evs_a):
+            for ib, eb in enumerate(evs_b):
+                diff = abs(ea["_down_ts"] - eb["_down_ts"])
+                if diff <= PAIR_MATCH_TOLERANCE_SEC:
+                    candidates.append((diff, ia, ib))
+        candidates.sort(key=lambda x: x[0])
+        used_a, used_b = set(), set()
+        link_ev_groups = []
+        for diff, ia, ib in candidates:
+            if ia in used_a or ib in used_b:
+                continue
+            used_a.add(ia)
+            used_b.add(ib)
+            link_ev_groups.append((evs_a[ia], evs_b[ib], ""))
+
+        # Remaining unmatched events (check if nested inside an opposite-side outage window)
+        for ia, ea in enumerate(evs_a):
+            if ia in used_a:
+                continue
+            nested = any((eb["_down_ts"] - 30) <= ea["_down_ts"] <= (eb["_end_ts"] + 30) for eb in evs_b)
+            note = f"Inside {sb['code']} outage" if (nested and sb) else (f"Only {sa['code']} logged" if sb else "")
+            link_ev_groups.append((ea, None, note))
+        for ib, eb in enumerate(evs_b):
+            if ib in used_b:
+                continue
+            nested = any((ea["_down_ts"] - 30) <= eb["_down_ts"] <= (ea["_end_ts"] + 30) for ea in evs_a)
+            note = f"Inside {sa['code']} outage" if nested else f"Only {sb['code']} logged"
+            link_ev_groups.append((None, eb, note))
+
+        closed_durs = []
+        for ea, eb, note in link_ev_groups:
+            both = [x for x in (ea, eb) if x is not None]
+            is_open = any(x["is_open"] for x in both)
+            min_down_ev = min(both, key=lambda x: x["_down_ts"])
+            max_end_ts = max(x["_end_ts"] for x in both)
+            min_down_ts = min(x["_down_ts"] for x in both)
+            if is_open:
+                up_at = "STILL DOWN"
+            else:
+                up_at = max(both, key=lambda x: x["_end_ts"])["up_at"]
+            dur = _clip_overlap_sec(min_down_ts, max_end_ts, ts_f, ts_t, max(x["duration_sec"] for x in both))
+            if not is_open:
+                closed_durs.append(dur)
+            paired_events.append({
+                "pair_key": p["pair_key"],
+                "pair_label": pair_label,
+                "port_pair": port_pair,
+                "is_dual": p["is_dual"],
+                "side_a_label": sa["label"],
+                "side_b_label": sb["label"] if sb else "",
+                "side_a_code": sa["code"],
+                "side_b_code": sb["code"] if sb else "",
+                "side_a_port": sa["port"],
+                "side_b_port": sb["port"] if sb else "",
+                "down_at": min_down_ev["down_at"],
+                "up_at": up_at,
+                "is_open": is_open,
+                "duration_sec": dur,
+                "duration_str": _human_dur(dur),
+                "match_note": note,
+                "_sort_ts": min_down_ts,
+                "side_a": _event_side_obj(ea),
+                "side_b": _event_side_obj(eb),
+            })
+
+        eff_down = min(window_sec, float(_merge_interval_seconds(p["intervals"], ts_f, ts_t)))
+        uptime = max(0.0, min(100.0, (1.0 - (eff_down / window_sec)) * 100.0))
+        open_now = bool(sa["open_now"] or (sb and sb["open_now"]))
+        mttr = int(sum(closed_durs) / len(closed_durs)) if closed_durs else (int(eff_down) if open_now else 0)
+        degraded = bool(
+            (sa.get("avg_delta_db") is not None and sa["avg_delta_db"] <= -1.0)
+            or (sb and sb.get("avg_delta_db") is not None and sb["avg_delta_db"] <= -1.0)
+        )
+        paired_summary.append({
+            "pair_key": p["pair_key"],
+            "pair_label": pair_label,
+            "port_pair": port_pair,
+            "is_dual": p["is_dual"],
+            "outages": len(link_ev_groups),
+            "port_events_total": len(evs_a) + len(evs_b),
+            "open_now": open_now,
+            "degraded": degraded,
+            "total_sec": int(eff_down),
+            "total_str": _human_dur(int(eff_down)),
+            "mttr_str": _human_dur(mttr),
+            "uptime_pct": round(uptime, 3),
+            "side_a": sa,
+            "side_b": sb,
+        })
+
+    paired_summary.sort(key=lambda x: (-int(x["open_now"]), -int(x["is_dual"]), -x["outages"], -x["total_sec"]))
+    paired_events.sort(key=lambda x: (-int(x["is_open"]), -x["_sort_ts"]))
+    for pe in paired_events:
+        pe.pop("_sort_ts", None)
+    return paired_summary, paired_events
+
+
 def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", q="", port_id="", map_filter="all", min_dur=0):
     """Returns accurate SLA / Outage / Pre-vs-Post Signal report for INFRA ports or Clients/Maps."""
     dt_f, dt_t = _resolve_date_range(preset, date_from, date_to)
@@ -604,21 +950,27 @@ def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", 
         rows = conn.execute(sql, params).fetchall()
 
         filtered = []
+        raw_for_pairing = []
         by_port = {}
         degraded_cnt = 0
         open_cnt = 0
         flaps_skipped = 0
         for r in rows:
-            hay = f"{r['switch_name']} {r['switch_ip']} {r['port']} {r['description']} {r['pre_status']} {r['post_status']}".lower()
+            _my_code = _switch_short_code(r["switch_name"])
+            _peer_code, _peer_port = _parse_peer_endpoint(r["description"])
+            _pretty_my = _pop_label_from_code(_my_code)
+            _pretty_peer = _pop_label_from_code(_peer_code) if _peer_code else ""
+            hay = f"{r['switch_name']} {r['switch_ip']} {r['port']} {r['description']} {r['pre_status']} {r['post_status']} {_pretty_my} {_pretty_peer} {_my_code} {_peer_code or ''}".lower()
             if q_toks and not all(t in hay for t in q_toks):
                 continue
             is_open = bool(r["is_open"])
-            end_ts = min(now_ts, ts_t) if is_open else float(r["up_ts"] or ts_t)
-            raw_dur = max(0, int((now_ts if is_open else end_ts) - float(r["down_ts"] or now_ts))) if is_open else int(r["duration_sec"] or 0)
+            ev_down_ts = float(r["down_ts"] or now_ts)
+            ev_end_ts = now_ts if is_open else float(r["up_ts"] or ev_down_ts)
+            raw_dur = max(0, int(ev_end_ts - ev_down_ts)) if is_open else int(r["duration_sec"] or 0)
             if (not is_open) and min_d > 0 and raw_dur < min_d:
                 flaps_skipped += 1
                 continue
-            dur = _clip_overlap_sec(r["down_ts"], now_ts if is_open else r["up_ts"], ts_f, ts_t, raw_dur)
+            dur = _clip_overlap_sec(ev_down_ts, ev_end_ts, ts_f, ts_t, raw_dur)
             if is_open:
                 open_cnt += 1
             delta = r["signal_delta_db"]
@@ -647,6 +999,10 @@ def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", 
                 "signal_delta_db": delta,
             }
             filtered.append(rec)
+            rec_p = dict(rec)
+            rec_p["_down_ts"] = ev_down_ts
+            rec_p["_end_ts"] = ev_end_ts
+            raw_for_pairing.append(rec_p)
 
             g = by_port.setdefault(r["port_id"], {
                 "port_id": r["port_id"], "switch_name": r["switch_name"], "switch_ip": r["switch_ip"],
@@ -695,6 +1051,7 @@ def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", 
         rec_cnt = conn.execute("SELECT COUNT(*) FROM recovery_events").fetchone()[0]
         avg_uptime = round(sum(x["uptime_pct"] for x in summary_list) / len(summary_list), 3) if summary_list else 100.0
         worst_dur = max((x["total_sec"] for x in summary_list), default=0)
+        paired_summary, paired_events = _build_paired_infra_data(raw_for_pairing, ts_f, ts_t, window_sec, now_ts)
 
         return {
             "ok": True,
@@ -707,11 +1064,14 @@ def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", 
             "to": dt_t.strftime("%Y-%m-%d %H:%M"),
             "total_outages": total_outages,
             "unique_items": len(summary_list),
+            "paired_link_count": len(paired_summary),
             "degraded_count": degraded_cnt,
             "avg_uptime_pct": avg_uptime,
             "worst_downtime_str": _human_dur(worst_dur),
             "avg_mttr_str": _human_dur(avg_mttr),
             "db_stats": {"infra_samples": sample_cnt, "recovery_events": rec_cnt},
+            "paired_summary": paired_summary[:200],
+            "paired_events": paired_events[:400],
             "summary": summary_list[:300],
             "events": filtered[:500],
         }
@@ -813,36 +1173,104 @@ def export_analytics_excel_bytes(scope="infra", preset="30d", date_from="", date
             for i, w in enumerate(widths, 1):
                 target.column_dimensions[openpyxl.utils.get_column_letter(i)].width = w
     else:
-        ws.title = "INFRA SLA Summary"
-        headers = ["Switch / POP", "IP", "Port", "INFRA Description", "Outages", "Total Downtime", "Avg MTTR", "Uptime %", "Avg Pre-Down Rx", "Avg Post-Up Rx", "Signal Delta (dB)"]
-        ws.append([f"KKN-NMS INFRA Optical Signal & SLA Report ({rep['from']} to {rep['to']})"])
-        ws.append(headers)
-        for ci in range(1, len(headers) + 1):
+        def _fmt_db_cell(v):
+            return f"{float(v):.2f}" if v is not None else "-"
+
+        def _fmt_delta_cell(v):
+            return f"{float(v):+.2f}" if v is not None else "-"
+
+        # Sheet 1 (Default): Paired Link SLA Summary (Side A <-> Side B)
+        ws.title = "Paired Link SLA (A<->B)"
+        ws.append([f"KKN-NMS Paired INFRA Link SLA & Optical Signal Report ({rep['from']} to {rep['to']})"])
+        hp = [
+            "Link Pair (A <-> B)", "Ports (A <-> B)", "Link Outages", "Downtime", "MTTR", "Uptime %",
+            "Side A Switch", "Side A Port", "A Pre-Rx (dBm)", "A Post-Rx (dBm)", "A Delta (dB)",
+            "Side B Switch", "Side B Port", "B Pre-Rx (dBm)", "B Post-Rx (dBm)", "B Delta (dB)",
+        ]
+        ws.append(hp)
+        for ci in range(1, len(hp) + 1):
             c = ws.cell(2, ci); c.fill = hdr_fill; c.font = hdr_font; c.alignment = Alignment(horizontal="center")
-        for s in rep["summary"]:
+        for ps in (rep.get("paired_summary") or []):
+            sa = ps.get("side_a") or {}
+            sb = ps.get("side_b") or {}
             ws.append([
+                ps["pair_label"], ps["port_pair"],
+                f"{ps['outages']}" + (" (DOWN)" if ps.get("open_now") else ""),
+                ps["total_str"], ps["mttr_str"], f"{ps['uptime_pct']:.3f}%",
+                sa.get("switch_name", "-"), sa.get("port", "-"),
+                _fmt_db_cell(sa.get("avg_pre_rx")), _fmt_db_cell(sa.get("avg_post_rx")), _fmt_delta_cell(sa.get("avg_delta_db")),
+                sb.get("switch_name", "-") if sb else "-", sb.get("port", "-") if sb else "-",
+                _fmt_db_cell(sb.get("avg_pre_rx")) if sb else "-",
+                _fmt_db_cell(sb.get("avg_post_rx")) if sb else "-",
+                _fmt_delta_cell(sb.get("avg_delta_db")) if sb else "-",
+            ])
+
+        # Sheet 2: Paired Outage Events (A <-> B side by side)
+        ws_pe = wb.create_sheet("Paired Outage Events")
+        hpe = [
+            "Link Pair", "Down At", "Restored At", "Duration", "Note",
+            "A Port", "A Pre Tx/Rx", "A Post Tx/Rx", "A Delta (dB)", "A Status",
+            "B Port", "B Pre Tx/Rx", "B Post Tx/Rx", "B Delta (dB)", "B Status",
+        ]
+        ws_pe.append(hpe)
+        for ci in range(1, len(hpe) + 1):
+            c = ws_pe.cell(1, ci); c.fill = hdr_fill; c.font = hdr_font
+        for pe in (rep.get("paired_events") or []):
+            ea = pe.get("side_a") or {}
+            eb = pe.get("side_b") or {}
+            ws_pe.append([
+                pe["pair_label"], pe["down_at"], pe["up_at"], pe["duration_str"], pe.get("match_note", ""),
+                ea.get("port", "-") if ea else "-",
+                f"{_fmt_db_cell(ea.get('pre_tx'))} / {_fmt_db_cell(ea.get('pre_rx'))}" if ea else "-",
+                f"{_fmt_db_cell(ea.get('post_tx'))} / {_fmt_db_cell(ea.get('post_rx'))}" if ea else "-",
+                _fmt_delta_cell(ea.get("signal_delta_db")) if ea else "-",
+                ("DOWN" if ea.get("is_open") else ea.get("post_status", "-")) if ea else "-",
+                eb.get("port", "-") if eb else "-",
+                f"{_fmt_db_cell(eb.get('pre_tx'))} / {_fmt_db_cell(eb.get('pre_rx'))}" if eb else "-",
+                f"{_fmt_db_cell(eb.get('post_tx'))} / {_fmt_db_cell(eb.get('post_rx'))}" if eb else "-",
+                _fmt_delta_cell(eb.get("signal_delta_db")) if eb else "-",
+                ("DOWN" if eb.get("is_open") else eb.get("post_status", "-")) if eb else "-",
+            ])
+
+        # Sheet 3: Individual Port SLA Summary
+        ws3 = wb.create_sheet("Individual Ports SLA")
+        headers = ["Switch / POP", "IP", "Port", "INFRA Description", "Outages", "Total Downtime", "Avg MTTR", "Uptime %", "Avg Pre-Down Rx", "Avg Post-Up Rx", "Signal Delta (dB)"]
+        ws3.append([f"KKN-NMS INFRA Optical Signal & SLA Report ({rep['from']} to {rep['to']})"])
+        ws3.append(headers)
+        for ci in range(1, len(headers) + 1):
+            c = ws3.cell(2, ci); c.fill = hdr_fill; c.font = hdr_font; c.alignment = Alignment(horizontal="center")
+        for s in rep["summary"]:
+            ws3.append([
                 s["switch_name"], s["switch_ip"], s["port"], s["description"], s["outages"],
                 s["total_str"], s["mttr_str"], f"{s['uptime_pct']:.3f}%",
                 s["avg_pre_rx"] if s["avg_pre_rx"] is not None else "-",
                 s["avg_post_rx"] if s["avg_post_rx"] is not None else "-",
-                f"{s['avg_delta_db']:+.2f}" if s["avg_delta_db"] is not None else "-",
+                _fmt_delta_cell(s["avg_delta_db"]),
             ])
-        ws2 = wb.create_sheet("Pre & Post Signal Outages")
-        h2 = ["Switch", "Port", "Description", "Down At", "Restored At", "Duration", "Pre-Down Tx", "Pre-Down Rx", "Post-Up Tx", "Post-Up Rx", "Delta (dB)", "Status"]
-        ws2.append(h2)
-        for ci in range(1, len(h2) + 1):
-            c = ws2.cell(1, ci); c.fill = hdr_fill; c.font = hdr_font
+
+        # Sheet 4: Individual Pre & Post Signal Outages
+        ws4 = wb.create_sheet("Pre & Post Port Events")
+        h4 = ["Switch", "Port", "Description", "Down At", "Restored At", "Duration", "Pre-Down Tx", "Pre-Down Rx", "Post-Up Tx", "Post-Up Rx", "Delta (dB)", "Status"]
+        ws4.append(h4)
+        for ci in range(1, len(h4) + 1):
+            c = ws4.cell(1, ci); c.fill = hdr_fill; c.font = hdr_font
         for ev in rep["events"]:
-            ws2.append([
+            ws4.append([
                 ev["switch_name"], ev["port"], ev["description"], ev["down_at"], ev["up_at"], ev["duration_str"],
                 ev["pre_tx"] if ev["pre_tx"] is not None else "-",
                 ev["pre_rx"] if ev["pre_rx"] is not None else "-",
                 ev["post_tx"] if ev["post_tx"] is not None else "-",
                 ev["post_rx"] if ev["post_rx"] is not None else "-",
-                f"{ev['signal_delta_db']:+.2f}" if ev["signal_delta_db"] is not None else "-",
+                _fmt_delta_cell(ev["signal_delta_db"]),
                 "STILL DOWN" if ev["is_open"] else ev["post_status"],
             ])
-        for target, widths in ((ws, [20, 15, 12, 46, 10, 16, 13, 12, 16, 16, 16]), (ws2, [20, 12, 42, 22, 22, 14, 12, 12, 12, 12, 12, 14])):
+
+        for target, widths in (
+            (ws, [38, 22, 14, 13, 12, 11, 18, 11, 14, 14, 12, 18, 11, 14, 14, 12]),
+            (ws_pe, [34, 21, 21, 13, 22, 11, 16, 16, 12, 12, 11, 16, 16, 12, 12]),
+            (ws3, [20, 15, 12, 46, 10, 16, 13, 12, 16, 16, 16]),
+            (ws4, [20, 12, 42, 22, 22, 14, 12, 12, 12, 12, 12, 14]),
+        ):
             for i, w in enumerate(widths, 1):
                 target.column_dimensions[openpyxl.utils.get_column_letter(i)].width = w
 

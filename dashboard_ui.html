@@ -783,6 +783,18 @@
   .delta-bad { color:#f87171; font-weight:700; }
   .delta-good { color:#4ade80; font-weight:700; }
   .delta-flat { color:var(--subtitle); }
+  .rep-mode-toggle { display:inline-flex; align-items:center; gap:4px; margin-left:auto; flex-wrap:wrap; }
+  .pair-link-title { font-weight:700; font-size:12.5px; color:var(--heading); display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+  .pair-arrow { color:#38bdf8; font-weight:700; }
+  .pair-side-box {
+    background:var(--item-bg); border:1px solid var(--border); border-radius:7px;
+    padding:4px 7px; font-size:11px; line-height:1.35; min-width:170px;
+  }
+  .pair-side-box.is-down { border-color:rgba(239,68,68,.5); }
+  .pair-side-box.is-empty { color:var(--subtitle); font-style:italic; }
+  .pair-side-hdr { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:10px; color:var(--subtitle); margin-bottom:2px; }
+  .pair-sig-row { display:flex; align-items:center; gap:4px; flex-wrap:wrap; font-family:var(--font-mono); font-size:11px; }
+  .pair-trend-btns { display:inline-flex; gap:4px; flex-wrap:nowrap; }
   .trend-svg { width:100%; height:190px; display:block; background:var(--item-bg); border:1px solid var(--border); border-radius:10px; }
   @media (max-width:768px) {
     .health-bar { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
@@ -3588,6 +3600,7 @@
 
   var REPORTS_OPEN = false;
   var REPORTS_SCOPE = 'infra';
+  var REPORTS_INFRA_MODE = 'paired'; // paired (A <-> B) | ports (individual)
   var REPORTS_PRESET = '30d';
   var REPORTS_SEARCH = '';
   var REPORTS_DATA = null;
@@ -3622,6 +3635,11 @@
   function setReportsScope(sc) {
     REPORTS_SCOPE = (sc === 'clients') ? 'clients' : 'infra';
     loadReportsData();
+  }
+
+  function setReportsInfraMode(mode) {
+    REPORTS_INFRA_MODE = (mode === 'ports') ? 'ports' : 'paired';
+    renderReportsView();
   }
 
   function setReportsPreset(p) {
@@ -3735,6 +3753,98 @@
       var cls = n <= -1 ? 'delta-bad' : (n >= 0.5 ? 'delta-good' : 'delta-flat');
       return '<span class="hw-mono ' + cls + '">' + (n >= 0 ? '+' : '') + n.toFixed(2) + ' dB</span>';
     }
+    function renderPairSideSummaryCell(side, fallbackLabel) {
+      if (!side) return '<div class="pair-side-box is-empty">Single-ended / Unmonitored peer</div>';
+      if (!side.has_data) {
+        return '<div class="pair-side-box is-empty"><div class="pair-side-hdr"><span><b>' + esc(side.code || fallbackLabel || '-') + '</b> ' + esc(side.port || '') + '</span></div>No outage row logged</div>';
+      }
+      var downBadge = side.open_now ? '<span class="p-pill p-down" style="padding:1px 5px;font-size:9px;">DOWN</span>' : '<span style="font-family:var(--font-mono);">' + side.outages + ' ev</span>';
+      var txNote = (side.avg_pre_tx !== null && side.avg_pre_tx !== undefined || side.avg_post_tx !== null && side.avg_post_tx !== undefined)
+        ? ('<div style="font-size:9.6px;color:var(--subtitle);font-family:var(--font-mono);">Tx ' + fmtDb(side.avg_pre_tx) + ' &rarr; ' + fmtDb(side.avg_post_tx) + '</div>')
+        : '';
+      return '<div class="pair-side-box' + (side.open_now ? ' is-down' : '') + '">' +
+        '<div class="pair-side-hdr"><span><b>' + esc(side.code) + '</b> <span class="port-code">' + esc(side.port) + '</span></span>' + downBadge + '</div>' +
+        '<div class="pair-sig-row"><span>' + fmtDb(side.avg_pre_rx) + '</span><span style="color:var(--subtitle);">&rarr;</span><span><b>' + fmtDb(side.avg_post_rx) + '</b></span>' + fmtDelta(side.avg_delta_db) + '</div>' +
+        txNote +
+        '</div>';
+    }
+    function renderPairSideEventCell(evSide, codeHint, portHint) {
+      if (!evSide) {
+        return '<div class="pair-side-box is-empty">' + (codeHint ? ('<b>' + esc(codeHint) + '</b> ' + esc(portHint || '') + ' &middot; ') : '') + 'No paired event</div>';
+      }
+      var statusBadge = evSide.is_open
+        ? '<span class="p-pill p-down" style="padding:1px 5px;font-size:9px;">DOWN</span>'
+        : '<span class="p-pill p-up" style="padding:1px 5px;font-size:9px;">' + esc(evSide.post_status || 'OK') + '</span>';
+      return '<div class="pair-side-box' + (evSide.is_open ? ' is-down' : '') + '">' +
+        '<div class="pair-side-hdr"><span><b>' + esc(evSide.switch_name) + '</b> <span class="port-code">' + esc(evSide.port) + '</span></span>' + statusBadge + '</div>' +
+        '<div class="pair-sig-row"><span>' + fmtDb(evSide.pre_rx) + '</span><span style="color:var(--subtitle);">&rarr;</span><span><b>' + fmtDb(evSide.post_rx) + '</b></span>' + fmtDelta(evSide.signal_delta_db) + '</div>' +
+        '<div style="font-size:9.6px;color:var(--subtitle);font-family:var(--font-mono);">Tx ' + fmtDb(evSide.pre_tx) + ' &rarr; ' + fmtDb(evSide.post_tx) + '</div>' +
+        '</div>';
+    }
+
+    var modeToggleHtml =
+      '<span class="rep-mode-toggle">' +
+        '<span class="exp-cat-pill' + (REPORTS_INFRA_MODE === 'paired' ? ' active' : '') + '" onclick="setReportsInfraMode(\'paired\')">Paired Links (A &harr; B)</span>' +
+        '<span class="exp-cat-pill' + (REPORTS_INFRA_MODE === 'ports' ? ' active' : '') + '" onclick="setReportsInfraMode(\'ports\')">Individual Ports</span>' +
+      '</span>';
+
+    if (REPORTS_INFRA_MODE === 'paired') {
+      var pSumRows = (d.paired_summary || []).map(function(ps) {
+        var sa = ps.side_a || {};
+        var sb = ps.side_b || null;
+        var titleHtml = sb
+          ? ('<div class="pair-link-title"><span>' + esc(sa.label) + '</span><span class="pair-arrow">&harr;</span><span>' + esc(sb.label) + '</span></div>')
+          : ('<div class="pair-link-title"><span>' + esc(sa.label) + '</span></div>');
+        var trendBtns = '<div class="pair-trend-btns">';
+        if (sa.port_id) {
+          trendBtns += '<button class="time-sync-btn" title="24h Rx trend for ' + esc(sa.switch_name + ' ' + sa.port) + '" onclick="openSignalTrendModal(\'' + esc(sa.port_id) + '\', \'' + esc(sa.switch_name + ' ' + sa.port) + '\')">' + esc((sa.code || 'A').split('-')[0]) + '</button>';
+        }
+        if (sb && sb.port_id) {
+          trendBtns += '<button class="time-sync-btn" title="24h Rx trend for ' + esc(sb.switch_name + ' ' + sb.port) + '" onclick="openSignalTrendModal(\'' + esc(sb.port_id) + '\', \'' + esc(sb.switch_name + ' ' + sb.port) + '\')">' + esc((sb.code || 'B').split('-')[0]) + '</button>';
+        }
+        trendBtns += '</div>';
+        return '<tr>' +
+          '<td>' + titleHtml + '<div class="hw-mono" style="font-size:10px;color:var(--subtitle);margin-top:2px;">' + esc(ps.port_pair) + '</div></td>' +
+          '<td class="hw-mono"><div style="font-weight:700;color:' + (ps.outages > 0 ? '#f87171' : 'var(--ok-text)') + ';">' + ps.outages + (ps.open_now ? ' (DOWN)' : '') + '</div>' +
+            '<div style="font-size:10.5px;font-weight:700;color:' + (ps.uptime_pct >= 99.5 ? 'var(--ok-text)' : '#fbbf24') + ';">' + ps.uptime_pct.toFixed(3) + '% SLA</div></td>' +
+          '<td class="hw-mono"><div>' + esc(ps.total_str) + '</div><div style="font-size:10px;color:var(--subtitle);">MTTR ' + esc(ps.mttr_str) + '</div></td>' +
+          '<td>' + renderPairSideSummaryCell(sa, 'A') + '</td>' +
+          '<td>' + renderPairSideSummaryCell(sb, 'B') + '</td>' +
+          '<td>' + trendBtns + '</td>' +
+          '</tr>';
+      }).join('');
+
+      var pEvRows = (d.paired_events || []).map(function(pe) {
+        var noteHtml = pe.match_note ? ('<div style="font-size:9.8px;color:#fbbf24;margin-top:2px;">' + esc(pe.match_note) + '</div>') : '';
+        var linkHdr = pe.is_dual
+          ? ('<div class="pair-link-title"><span>' + esc(pe.side_a_label) + '</span><span class="pair-arrow">&harr;</span><span>' + esc(pe.side_b_label) + '</span></div>')
+          : ('<div class="pair-link-title"><span>' + esc(pe.pair_label) + '</span></div>');
+        var statusCell = pe.is_open
+          ? '<span class="p-pill p-down">DOWN</span>'
+          : '<span class="p-pill p-up">RESTORED</span>';
+        return '<tr>' +
+          '<td>' + linkHdr + '<div class="hw-mono" style="font-size:10px;color:var(--subtitle);margin-top:2px;">' + esc(pe.port_pair) + '</div>' + noteHtml + '</td>' +
+          '<td class="hw-mono" style="font-size:10.8px;white-space:nowrap;"><div>' + esc(pe.down_at) + '</div>' +
+            '<div style="color:' + (pe.is_open ? '#f87171;font-weight:700;' : 'var(--subtitle);') + '">&rarr; ' + esc(pe.up_at) + '</div>' +
+            '<div style="color:var(--text);font-weight:700;margin-top:2px;">' + esc(pe.duration_str) + '</div></td>' +
+          '<td>' + renderPairSideEventCell(pe.side_a, pe.side_a_code, pe.side_a_port) + '</td>' +
+          '<td>' + (pe.is_dual ? renderPairSideEventCell(pe.side_b, pe.side_b_code, pe.side_b_port) : '<div class="pair-side-box is-empty">Single-ended link</div>') + '</td>' +
+          '<td>' + statusCell + '</td>' +
+          '</tr>';
+      }).join('');
+
+      bodyEl.innerHTML =
+        '<div class="cacti-sec-title" style="margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<span>Paired INFRA Link SLA &amp; Side-by-Side Signals (' + (d.paired_summary || []).length + ' Links)</span>' +
+          '<span style="font-size:11px;color:var(--subtitle);">SQLite Samples: ' + ((d.db_stats && d.db_stats.infra_samples) || 0) + ' &middot; Client Records: ' + ((d.db_stats && d.db_stats.recovery_events) || 0) + '</span>' +
+          modeToggleHtml +
+        '</div>' +
+        '<div class="hw-table-wrap" style="max-height:46vh;margin-bottom:14px;"><table class="hw-table"><thead><tr><th>Link Pair (Side A &harr; Side B)</th><th>Outages / SLA</th><th>Downtime / MTTR</th><th>Side A: Before &rarr; After (&Delta;)</th><th>Side B: Before &rarr; After (&Delta;)</th><th>24h</th></tr></thead><tbody>' + (pSumRows || '<tr><td colspan="6" style="text-align:center;color:var(--subtitle);padding:18px;">No INFRA outages logged in this range yet. Pre-down signals are recorded continuously in SQLite!</td></tr>') + '</tbody></table></div>' +
+        '<div class="cacti-sec-title" style="margin:8px 0;"><span>Paired Outage Events — Before Down vs After Restore (' + (d.paired_events || []).length + ')</span></div>' +
+        '<div class="hw-table-wrap" style="max-height:46vh;"><table class="hw-table"><thead><tr><th>Link Pair</th><th>Down &rarr; Restored (Duration)</th><th>Side A: Before &rarr; After (&Delta;)</th><th>Side B: Before &rarr; After (&Delta;)</th><th>Status</th></tr></thead><tbody>' + (pEvRows || '<tr><td colspan="5" style="text-align:center;color:var(--subtitle);padding:18px;">No INFRA outage events in this date range.</td></tr>') + '</tbody></table></div>';
+      return;
+    }
+
     var iSum = (d.summary || []).map(function(s) {
       return '<tr><td><b>' + esc(s.switch_name) + '</b><div class="hw-mono" style="font-size:10px;color:var(--subtitle);">' + esc(s.switch_ip) + '</div></td>' +
         '<td><span class="port-code">' + esc(s.port) + '</span></td><td>' + esc(s.description) + '</td>' +
@@ -3755,8 +3865,9 @@
         '<td><span class="p-pill ' + (ev.is_open ? 'p-down' : 'p-up') + '">' + (ev.is_open ? 'DOWN' : esc(ev.post_status)) + '</span></td></tr>';
     }).join('');
     bodyEl.innerHTML =
-      '<div class="cacti-sec-title" style="margin:8px 0;"><span>Per-INFRA Port SLA &amp; Signal Comparison (' + (d.summary || []).length + ' Ports)</span>' +
-        '<span style="font-size:11px;color:var(--subtitle);margin-left:8px;">SQLite Samples: ' + ((d.db_stats && d.db_stats.infra_samples) || 0) + ' &middot; Client Records: ' + ((d.db_stats && d.db_stats.recovery_events) || 0) + '</span></div>' +
+      '<div class="cacti-sec-title" style="margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span>Per-INFRA Port SLA &amp; Signal Comparison (' + (d.summary || []).length + ' Ports)</span>' +
+        '<span style="font-size:11px;color:var(--subtitle);">SQLite Samples: ' + ((d.db_stats && d.db_stats.infra_samples) || 0) + ' &middot; Client Records: ' + ((d.db_stats && d.db_stats.recovery_events) || 0) + '</span>' +
+        modeToggleHtml + '</div>' +
       '<div class="hw-table-wrap" style="max-height:40vh;margin-bottom:14px;"><table class="hw-table"><thead><tr><th>Switch</th><th>Port</th><th>Description</th><th>Outages</th><th>Total Downtime</th><th>MTTR</th><th>Uptime %</th><th>Avg Pre-Rx</th><th>Avg Post-Rx</th><th>&Delta; Signal</th><th>24h</th></tr></thead><tbody>' + (iSum || '<tr><td colspan="11" style="text-align:center;color:var(--subtitle);padding:18px;">No INFRA outages logged in this range yet. Pre-down signals are now being recorded continuously in SQLite!</td></tr>') + '</tbody></table></div>' +
       '<div class="cacti-sec-title" style="margin:8px 0;"><span>Pre-Down vs Post-Restore Outage Events (' + (d.events || []).length + ')</span></div>' +
       '<div class="hw-table-wrap" style="max-height:42vh;"><table class="hw-table"><thead><tr><th>Switch / Port</th><th>Down At</th><th>Restored At</th><th>Duration</th><th>Before Down (Rx/Tx)</th><th>After Restore (Rx/Tx)</th><th>&Delta; dB</th><th>Status</th></tr></thead><tbody>' + (iEv || '<tr><td colspan="8" style="text-align:center;color:var(--subtitle);padding:18px;">No INFRA outage events in this date range.</td></tr>') + '</tbody></table></div>';
