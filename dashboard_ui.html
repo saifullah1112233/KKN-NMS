@@ -3997,8 +3997,8 @@
     var hasDown = false, hasWeak = false, hasOk = false;
     for (var i = 0; i < ports.length; i++) {
       var p = ports[i];
-      if (!p.is_up || p.switch_down || p.sig_status === 'Down' || p.sig_status === 'Port is Down' || p.sig_status === 'Switch Down') hasDown = true;
-      else if (p.sig_status === 'Weak Signal') hasWeak = true;
+      if (!p.is_up || p.switch_down || p.sig_status === 'Port is Down' || p.sig_status === 'Switch Down') hasDown = true;
+      else if (p.sig_status === 'Weak Signal' || p.sig_status === 'Down') hasWeak = true;
       else if (p.sig_status === 'OK') hasOk = true;
     }
     if (hasDown) return 'down';
@@ -4220,7 +4220,7 @@
   }
 
   function _formatHoverPortRow(p, includeSwitch) {
-    var stClr = (!p.is_up || p.sig_status === 'Down' || p.sig_status === 'Port is Down') ? '#f87171' : (p.sig_status === 'Weak Signal' ? '#fbbf24' : '#4ade80');
+    var stClr = (!p.is_up || p.switch_down || p.sig_status === 'Port is Down' || p.sig_status === 'Switch Down') ? '#f87171' : ((p.sig_status === 'Weak Signal' || p.sig_status === 'Down') ? '#fbbf24' : '#4ade80');
     var sigTxt = p.has_optics
       ? ('Tx ' + esc(p.tx) + ' | Rx ' + esc(p.rx) + ' | Thr ' + esc(p.threshold) + (p.margin_db !== null && p.margin_db !== undefined ? (' (' + (p.margin_db >= 0 ? '+' : '') + p.margin_db.toFixed(2) + ' dB)') : '') + ' · ' + esc(p.sig_status))
       : esc(p.sig_status || 'No SFP / DOM');
@@ -4270,7 +4270,7 @@
     if (!nd) return;
     var okC = nd.ports.filter(function(p) { return p.is_up && p.sig_status === 'OK'; }).length;
     var wkC = nd.ports.filter(function(p) { return p.is_up && p.sig_status === 'Weak Signal'; }).length;
-    var dnC = nd.ports.filter(function(p) { return !p.is_up || p.sig_status === 'Down' || p.sig_status === 'Port is Down'; }).length;
+    var dnC = nd.ports.filter(function(p) { return !p.is_up || p.switch_down || p.sig_status === 'Port is Down' || p.sig_status === 'Switch Down'; }).length;
     var maxShow = 10;
     var shown = nd.ports.slice(0, maxShow);
     var listHtml = shown.length
@@ -4299,7 +4299,8 @@
       if (p.has_optics) {
         if (p.sig_status === 'OK') rxColor = 'var(--ok-text)';
         else if (p.sig_status === 'Weak Signal') rxColor = '#fbbf24';
-        else if (p.sig_status === 'Down' || p.sig_status === 'Port is Down') rxColor = '#f87171';
+        else if (!p.is_up || p.switch_down || p.sig_status === 'Port is Down' || p.sig_status === 'Switch Down') rxColor = '#f87171';
+        else if (p.sig_status === 'Weak Signal' || p.sig_status === 'Down') rxColor = '#fbbf24';
       }
       var marginHtml = (p.margin_db !== null && p.margin_db !== undefined)
         ? ('<span class="hw-mono" style="font-weight:700;color:' + (p.margin_db <= 0 ? '#f87171' : (p.margin_db <= 3 ? '#fbbf24' : 'var(--ok-text)')) + ';">' + (p.margin_db >= 0 ? '+' : '') + p.margin_db.toFixed(2) + ' dB</span>')
@@ -4309,12 +4310,19 @@
         : '';
       var hasRate = (p.in_bps_str && p.in_bps_str !== '-') || (p.out_bps_str && p.out_bps_str !== '-');
       var hasBytes = (p.in_bytes_str && p.in_bytes_str !== '-') || (p.out_bytes_str && p.out_bytes_str !== '-');
+      var inUtil = (p.in_util_pct !== null && p.in_util_pct !== undefined) ? p.in_util_pct : null;
+      var outUtil = (p.out_util_pct !== null && p.out_util_pct !== undefined) ? p.out_util_pct : null;
+      var inClr = (inUtil !== null && inUtil >= 90) ? '#f87171' : ((inUtil !== null && inUtil >= 70) ? '#fbbf24' : '#38bdf8');
+      var outClr = (outUtil !== null && outUtil >= 90) ? '#f87171' : ((outUtil !== null && outUtil >= 70) ? '#fbbf24' : '#a78bfa');
+      var inTxt = esc(p.in_bps_str || '-') + (inUtil !== null ? (' (' + inUtil.toFixed(1) + '%)') : '');
+      var outTxt = esc(p.out_bps_str || '-') + (outUtil !== null ? (' (' + outUtil.toFixed(1) + '%)') : '');
+      var rwTxt = p.rate_window ? (' · ' + esc(p.rate_window)) : '';
       var trafficHtml = hasRate
         ? ('<div class="hw-mono" style="font-size:10.5px;white-space:nowrap;">' +
-             '<span style="color:#38bdf8;">↓ ' + esc(p.in_bps_str || '-') + '</span> &nbsp;' +
-             '<span style="color:#a78bfa;">↑ ' + esc(p.out_bps_str || '-') + '</span>' +
+             '<span style="color:' + inClr + ';font-weight:600;" title="Download / Ingress">↓ ' + inTxt + '</span> &nbsp;' +
+             '<span style="color:' + outClr + ';font-weight:600;" title="Upload / Egress">↑ ' + outTxt + '</span>' +
            '</div>' +
-           (hasBytes ? '<div class="hw-mono" style="font-size:9.8px;color:var(--subtitle);margin-top:2px;white-space:nowrap;">Rx ' + esc(p.in_bytes_str || '-') + ' · Tx ' + esc(p.out_bytes_str || '-') + '</div>' : ''))
+           (hasBytes ? '<div class="hw-mono" style="font-size:9.8px;color:var(--subtitle);margin-top:2px;white-space:nowrap;">Rx ' + esc(p.in_bytes_str || '-') + ' · Tx ' + esc(p.out_bytes_str || '-') + rwTxt + '</div>' : ''))
         : '<span style="color:var(--subtitle);font-size:11px;">-</span>';
       var staleTag = p.switch_down
         ? ' <span class="p-pill p-down" style="font-size:9px;padding:1px 5px;" title="Switch unreachable / DOWN on last scan — cached last known signal">SWITCH DOWN</span>'
@@ -4450,10 +4458,10 @@
         if (opt.length) {
           var rep = opt[0];
           for (var oi = 0; oi < opt.length; oi++) {
-            if (!opt[oi].is_up || opt[oi].sig_status === 'Down' || opt[oi].sig_status === 'Port is Down') { rep = opt[oi]; break; }
-            if (opt[oi].sig_status === 'Weak Signal') rep = opt[oi];
+            if (!opt[oi].is_up || opt[oi].switch_down || opt[oi].sig_status === 'Port is Down' || opt[oi].sig_status === 'Switch Down') { rep = opt[oi]; break; }
+            if (opt[oi].sig_status === 'Weak Signal' || opt[oi].sig_status === 'Down') rep = opt[oi];
           }
-          pillTxt = (!rep.is_up || rep.sig_status === 'Down' || rep.sig_status === 'Port is Down')
+          pillTxt = (!rep.is_up || rep.switch_down || rep.sig_status === 'Port is Down' || rep.sig_status === 'Switch Down')
             ? 'DOWN'
             : (rep.rx && rep.rx !== 'N/A' ? (rep.rx + ' dBm') : 'OK');
         }

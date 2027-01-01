@@ -21,9 +21,9 @@ from datetime import datetime, timedelta
 
 INFRA_STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "infra_ports_state.json")
 INFRA_EXCEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "infra_signal_reports")
-INFRA_POLL_INTERVAL = 300       # seconds (5 minutes) between automatic full-network scans
+INFRA_POLL_INTERVAL = 5         # target 5 seconds between automatic full-network scans (non-overlapping)
 INFRA_EXCEL_INTERVAL_SEC = 5 * 3600  # auto-export Excel (.xlsx) every 5 hours
-INFRA_MAX_WORKERS = 12          # concurrent NETCONF switch connections
+INFRA_MAX_WORKERS = 16          # concurrent NETCONF switch connections for fast 5s-target sweeps
 
 # Routers (R1/R2/RE0/RS1/BNG), QFX switches (including MLT-1520-QFX-M2, FSD-1504DG-QFX),
 # and auth-restricted IPs must NEVER be queried by infra_ports to avoid lock-attempt logs.
@@ -85,6 +85,23 @@ def _format_bytes(byte_val):
             return f"{v:.1f} {unit}" if unit != "B" else f"{int(v)} B"
         v /= 1024.0
     return f"{v:.1f} PB"
+
+
+_prev_byte_counters = {}  # port_id -> (ts, in_bytes, out_bytes) for exact delta-byte avg bps
+
+
+def _parse_speed_bps(speed_str):
+    """Converts Junos speed text like '100Gbps', '10Gbps', '40Gbps', '1000mbps' to bps."""
+    s = str(speed_str or "").strip().lower()
+    if not s:
+        return None
+    m = re.search(r"([\d.]+)\s*([tgkm]?)bps", s)
+    if not m:
+        return None
+    val = float(m.group(1))
+    unit = m.group(2)
+    mult = {"t": 1e12, "g": 1e9, "m": 1e6, "k": 1e3, "": 1.0}.get(unit, 1.0)
+    return val * mult if val > 0 else None
 
 
 def _safe_int(text_val):
@@ -455,7 +472,13 @@ def _scan_single_switch_infra(sw_meta, sw_user, sw_pass):
             tx_str = opt["tx"] if has_optics else "N/A"
             rx_str = opt["rx"] if has_optics else "N/A"
             thr_str = opt["threshold"] if has_optics else "N/A"
-            sig_status = opt["sig_status"] if has_optics else ("Port is Down" if not is_up else "No SFP / DOM")
+            if has_optics:
+                sig_status = opt["sig_status"]
+                # Never mark an operationally UP link as "Down" just because SFP DOM reports -40 dBm floor
+                if is_up and sig_status in ("Down", "Port is Down"):
+                    sig_status = "Weak Signal"
+            else:
+                sig_status = "Port is Down" if not is_up else "No SFP / DOM"
 
             rx_num = None
             margin_db = None
@@ -467,14 +490,35 @@ def _scan_single_switch_infra(sw_meta, sw_user, sw_pass):
                 pass
 
             speed_str = (phy.findtext("speed") or "").strip()
+            cap_bps = _parse_speed_bps(speed_str)
             ts_el = phy.find("traffic-statistics")
-            in_bps = _safe_int(ts_el.findtext("input-bps")) if ts_el is not None else None
-            out_bps = _safe_int(ts_el.findtext("output-bps")) if ts_el is not None else None
+            junos_in_bps = _safe_int(ts_el.findtext("input-bps")) if ts_el is not None else None
+            junos_out_bps = _safe_int(ts_el.findtext("output-bps")) if ts_el is not None else None
             in_bytes = _safe_int(ts_el.findtext("input-bytes")) if ts_el is not None else None
             out_bytes = _safe_int(ts_el.findtext("output-bytes")) if ts_el is not None else None
 
+            # Compute EXACT short-interval avg upload/download rate from cumulative byte counter delta
+            pid_key = f"INFRA:{ip}:{p_key}"
+            now_mono = time.time()
+            in_bps = junos_in_bps
+            out_bps = junos_out_bps
+            rate_window = "300s avg"
+            if in_bytes is not None and out_bytes is not None:
+                prev_ctr = _prev_byte_counters.get(pid_key)
+                if prev_ctr is not None:
+                    p_ts, p_in, p_out = prev_ctr
+                    dt = now_mono - p_ts
+                    if dt >= 1.5 and in_bytes >= p_in and out_bytes >= p_out:
+                        in_bps = int(((in_bytes - p_in) * 8) / dt)
+                        out_bps = int(((out_bytes - p_out) * 8) / dt)
+                        rate_window = f"{max(1, int(round(dt)))}s avg"
+                _prev_byte_counters[pid_key] = (now_mono, in_bytes, out_bytes)
+
+            in_util_pct = round(min(100.0, (in_bps / cap_bps) * 100.0), 1) if (cap_bps and in_bps is not None and in_bps >= 0) else None
+            out_util_pct = round(min(100.0, (out_bps / cap_bps) * 100.0), 1) if (cap_bps and out_bps is not None and out_bps >= 0) else None
+
             infra_ports.append({
-                "id": f"INFRA:{ip}:{p_key}",
+                "id": pid_key,
                 "switch_ip": ip,
                 "switch_name": sw_name,
                 "hostname": hostname or sw_name,
@@ -497,6 +541,9 @@ def _scan_single_switch_infra(sw_meta, sw_user, sw_pass):
                 "out_bps": out_bps,
                 "in_bps_str": _format_bps(in_bps) if in_bps is not None else "-",
                 "out_bps_str": _format_bps(out_bps) if out_bps is not None else "-",
+                "in_util_pct": in_util_pct,
+                "out_util_pct": out_util_pct,
+                "rate_window": rate_window,
                 "in_bytes": in_bytes,
                 "out_bytes": out_bytes,
                 "in_bytes_str": _format_bytes(in_bytes) if in_bytes is not None else "-",
@@ -973,16 +1020,18 @@ def get_infra_ports_full_data(force=False, single_ip=""):
 
 
 def infra_ports_monitor_loop():
-    """Background daemon loop that periodically scans all switches for INFRA ports & optical signals."""
+    """Background daemon loop targeting 5-second non-overlapping full-network INFRA refreshes."""
     _load_infra_state()
     first_poll_done.wait(timeout=30)
     time.sleep(3)
     while True:
+        t0 = time.time()
         try:
             poll_infra_ports_once()
         except Exception as e:
             print(f"[{datetime.now().strftime('%H:%M:%S')}] [infra ports monitor error] {e}")
-        time.sleep(INFRA_POLL_INTERVAL)
+        elapsed = time.time() - t0
+        time.sleep(max(1.0, INFRA_POLL_INTERVAL - elapsed))
 
 
 if __name__ == "__main__" and "_load_component_module" not in globals():
