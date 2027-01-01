@@ -423,9 +423,40 @@ def poll_infra_latency_once():
             prev_edges = dict(latest_infra_latency.get("edges") or {})
             prev_pop_core = dict(latest_infra_latency.get("pop_core_map") or {})
 
+        # Determine switches that are genuinely DOWN (Orion Status==2 or INFRA ConnectTimeoutError)
+        down_switch_ips = set()
+        try:
+            with _infra_lock:
+                _inf_snap = dict(latest_infra_summary)
+            for _fs in (_inf_snap.get("failed_switches") or []):
+                _fip = (_fs.get("ip") or "").strip()
+                _ferr = str(_fs.get("error") or "").lower()
+                if _fip and ("timeout" in _ferr or "unreachable" in _ferr or "refused" in _ferr):
+                    down_switch_ips.add(_fip)
+        except Exception:
+            pass
+        try:
+            _or_down = swis_query("SELECT IPAddress FROM Orion.Nodes WHERE Status = 2 AND Vendor LIKE '%Juniper%'") or []
+            for _r in _or_down:
+                _dip = (_r.get("IPAddress") or "").strip()
+                if _dip:
+                    down_switch_ips.add(_dip)
+        except Exception:
+            pass
+
+        def _normalize_for_down(res, target_ip):
+            if not res:
+                return res
+            if res.get("status") == "no_route" and target_ip in down_switch_ips:
+                out_r = dict(res)
+                out_r["status"] = "down"
+                out_r["loss_pct"] = 100.0
+                return out_r
+            return res
+
         new_edges = {}
         for a, b, src_ip, dst_ip in edge_plan:
-            res = (by_src.get(src_ip) or {}).get(dst_ip)
+            res = _normalize_for_down((by_src.get(src_ip) or {}).get(dst_ip), dst_ip)
             ek = _edge_key(a, b)
             if res and res.get("status") == "busy" and ek in prev_edges:
                 new_edges[ek] = prev_edges[ek]
@@ -451,7 +482,7 @@ def poll_infra_latency_once():
             entry_rings = {}
             for ring_id, short_k in (("GR-RING", "gr"), ("DR-RING", "dr"), ("IQ-RING", "iq")):
                 c_ip = core_ips[ring_id]
-                res = (by_src.get(c_ip) or {}).get(sw_ip)
+                res = _normalize_for_down((by_src.get(c_ip) or {}).get(sw_ip), sw_ip)
                 if res and res.get("status") == "busy" and nid in prev_pop_core:
                     res = prev_pop_core[nid].get(short_k)
                 entry_rings[short_k] = res or {

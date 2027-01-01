@@ -96,7 +96,9 @@ def _safe_int(text_val):
 _infra_lock = threading.Lock()
 _infra_exec_lock = threading.Lock()
 _infra_by_switch = {}           # ip -> per-switch scan record
-_infra_auto_excluded_ips = set()  # any non-core IP that throws exact ConnectAuthError
+_infra_auto_excluded_ips = set()  # legacy placeholder (kept empty; transient auth errors now use temporary cooldown)
+_infra_auth_cooldown = {}           # ip -> unlock epoch timestamp (15-min cooldown, NEVER permanent blacklist)
+_INFRA_AUTH_COOLDOWN_SEC = 900
 _PROTECTED_CORE_SWITCH_IPS = {
     "10.251.100.1",  # LHE-1501JH-GR (GR-RING)
     "10.252.100.1",  # LHE-1501JH-IQ (IQ-RING)
@@ -136,8 +138,10 @@ def _is_excluded_switch(ip, name="", machine_type=""):
     ip = (ip or "").strip()
     if ip in _EXCLUDED_SWITCH_IPS:
         return True
-    if ip in _infra_auto_excluded_ips and ip not in _PROTECTED_CORE_SWITCH_IPS:
-        return True
+    if ip not in _PROTECTED_CORE_SWITCH_IPS:
+        unlock_ts = _infra_auth_cooldown.get(ip, 0.0)
+        if unlock_ts > time.time():
+            return True
     for txt in (name, machine_type):
         if txt and _EXCLUDED_NAME_RE.search(txt):
             return True
@@ -161,12 +165,8 @@ def _load_infra_state():
             raw = json.load(f)
         if not isinstance(raw, dict):
             return
-        auto_ex = raw.get("auto_excluded_ips")
-        if isinstance(auto_ex, list):
-            _infra_auto_excluded_ips = {
-                str(x).strip() for x in auto_ex
-                if x and str(x).strip() not in _PROTECTED_CORE_SWITCH_IPS
-            }
+        # Ignore legacy permanent auto_excluded_ips so previously healthy switches (GR/IQ/FS/SK/PG) always recover
+        _infra_auto_excluded_ips = set()
         _infra_last_excel_ts = float(raw.get("last_excel_ts") or 0.0)
         _infra_last_excel_file = str(raw.get("last_excel_file") or "")
         _infra_last_excel_at = str(raw.get("last_excel_at") or "-")
@@ -344,7 +344,7 @@ def _scan_single_switch_infra(sw_meta, sw_user, sw_pass):
         is_auth = ("ConnectAuthError" in type(e).__name__)
         if is_auth and ip not in _PROTECTED_CORE_SWITCH_IPS:
             with _infra_lock:
-                _infra_auto_excluded_ips.add(ip)
+                _infra_auth_cooldown[ip] = time.time() + _INFRA_AUTH_COOLDOWN_SEC
         return {
             "ok": False,
             "ip": ip,
@@ -547,9 +547,12 @@ def _rebuild_infra_summary(target_switches):
                 "error": rec.get("error") or "Unreachable",
                 "checked_at": rec.get("checked_at") or "-",
             })
-            # Preserve previously cached INFRA ports (marked stale) if switch failed this poll
+            # Preserve previously cached INFRA ports marked as SWITCH DOWN (never falsely show green OK!)
             cached_ports = rec.get("cached_ports") or []
-            sw_ports = [dict(p, stale=True) for p in cached_ports if _is_physical_infra_port(p.get("port"))]
+            sw_ports = [
+                dict(p, stale=True, switch_down=True, is_up=False, oper_status="unreachable", sig_status="Switch Down")
+                for p in cached_ports if _is_physical_infra_port(p.get("port"))
+            ]
 
         if sw_ports:
             switches_with_infra += 1
