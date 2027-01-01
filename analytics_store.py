@@ -449,41 +449,81 @@ def record_latency_sweep_sqlite(summary, force_sample=False):
 def _resolve_date_range(preset="30d", date_from="", date_to=""):
     now = datetime.now()
     p = (preset or "30d").lower().strip()
+    if p == "yesterday":
+        y = (now - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        return y, y.replace(hour=23, minute=59, second=59, microsecond=0)
+    if p == "today":
+        t = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        return t, now
     if p == "custom" and (date_from or date_to):
         dt_f = _parse_dt_any(date_from) or (now - timedelta(days=30))
         dt_t = _parse_dt_any(date_to) or now
         if len(str(date_to or "").strip()) == 10:
             dt_t = dt_t.replace(hour=23, minute=59, second=59)
         return dt_f, dt_t
-    days_map = {"24h": 1, "7d": 7, "1w": 7, "30d": 30, "1m": 30, "90d": 90, "365d": 365, "1y": 365}
+    days_map = {"24h": 1, "1d": 1, "7d": 7, "1w": 7, "30d": 30, "1m": 30, "90d": 90, "365d": 365, "1y": 365}
     days = days_map.get(p, 30)
     return now - timedelta(days=days), now
 
 
-def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", q="", port_id=""):
-    """Returns full SLA / Outage / Pre-vs-Post Signal report for INFRA ports or Clients/Maps."""
+def _clip_overlap_sec(down_ts, up_ts, win_start_ts, win_end_ts, fallback_dur=0):
+    """Clips an outage interval [down_ts, up_ts] to the selected report window [win_start_ts, win_end_ts].
+    Prevents multi-month pre-existing outages from inflating a 24h/7d report to 400+ days!"""
+    try:
+        d = float(down_ts or 0.0)
+        u = float(up_ts or 0.0)
+        if d > 0 and u >= d:
+            s = max(d, win_start_ts)
+            e = min(u, win_end_ts)
+            return max(0, int(e - s))
+    except Exception:
+        pass
+    return max(0, min(int(fallback_dur or 0), int(max(0.0, win_end_ts - win_start_ts))))
+
+
+def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", q="", port_id="", map_filter="all", min_dur=0):
+    """Returns accurate SLA / Outage / Pre-vs-Post Signal report for INFRA ports or Clients/Maps."""
     dt_f, dt_t = _resolve_date_range(preset, date_from, date_to)
     ts_f, ts_t = dt_f.timestamp(), dt_t.timestamp()
     window_sec = max(60.0, ts_t - ts_f)
     q_toks = [t for t in (q or "").lower().strip().split() if t]
+    mf = (map_filter or "all").strip()
+    try:
+        min_d = max(0, int(min_dur or 0))
+    except Exception:
+        min_d = 0
     now_ts = time.time()
 
     with _db_lock:
         conn = _get_conn()
         if (scope or "infra").lower() == "clients":
             rows = conn.execute("""
-                SELECT map_name, item_id, name, pop, down_at, up_at, duration_sec, status, note, source
+                SELECT map_name, item_id, name, pop, down_at, up_at, down_ts, up_ts, duration_sec, status, note, source
                 FROM recovery_events
-                WHERE up_ts >= ? AND up_ts <= ?
+                WHERE up_ts >= ? AND down_ts <= ?
                 ORDER BY up_ts DESC
             """, (ts_f, ts_t)).fetchall()
             filtered = []
             by_item = {}
+            flaps_skipped = 0
+            seen_keys = set()
             for r in rows:
+                if mf and mf.lower() != "all" and (r["map_name"] or "").lower() != mf.lower():
+                    continue
                 hay = f"{r['map_name']} {r['name']} {r['pop']} {r['status']} {r['note']} {r['source']}".lower()
                 if q_toks and not all(t in hay for t in q_toks):
                     continue
-                dur = int(r["duration_sec"] or 0)
+                # Dedupe exact duplicate (map, name, down_at[:19], up_at[:19])
+                dk = (r["map_name"], r["name"], str(r["down_at"])[:19], str(r["up_at"])[:19])
+                if dk in seen_keys:
+                    continue
+                seen_keys.add(dk)
+
+                raw_dur = int(r["duration_sec"] or 0)
+                if min_d > 0 and raw_dur < min_d:
+                    flaps_skipped += 1
+                    continue
+                dur = _clip_overlap_sec(r["down_ts"], r["up_ts"], ts_f, ts_t, raw_dur)
                 rec = {
                     "map_name": r["map_name"],
                     "item_id": r["item_id"],
@@ -492,7 +532,8 @@ def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", 
                     "down_at": r["down_at"],
                     "up_at": r["up_at"],
                     "duration_sec": dur,
-                    "duration_str": _human_dur(dur),
+                    "raw_duration_sec": raw_dur,
+                    "duration_str": _human_dur(dur) + (f" (total {_human_dur(raw_dur)})" if raw_dur > dur + 60 else ""),
                     "status": r["status"],
                     "note": r["note"],
                     "source": r["source"],
@@ -509,32 +550,43 @@ def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", 
 
             summary_list = []
             for g in by_item.values():
+                # Clamp per-item total inside window to window_sec (multiple overlapping events can't exceed 100% downtime)
+                eff_down = min(window_sec, float(g["total_sec"]))
                 mttr = int(g["total_sec"] / g["outages"]) if g["outages"] else 0
-                uptime = max(0.0, min(100.0, (1.0 - (g["total_sec"] / window_sec)) * 100.0))
+                uptime = max(0.0, min(100.0, (1.0 - (eff_down / window_sec)) * 100.0))
                 summary_list.append({
                     "map_name": g["map_name"],
                     "pop": g["pop"],
                     "name": g["name"],
                     "outages": g["outages"],
-                    "total_sec": g["total_sec"],
-                    "total_str": _human_dur(g["total_sec"]),
+                    "total_sec": int(eff_down),
+                    "total_str": _human_dur(int(eff_down)),
                     "mttr_str": _human_dur(mttr),
-                    "max_str": _human_dur(g["max_sec"]),
+                    "max_str": _human_dur(min(int(window_sec), g["max_sec"])),
                     "uptime_pct": round(uptime, 3),
                 })
             summary_list.sort(key=lambda x: (-x["outages"], -x["total_sec"]))
-            total_down_sec = sum(x["duration_sec"] for x in filtered)
             total_outages = len(filtered)
+            durs_sorted = sorted(x["duration_sec"] for x in filtered)
+            avg_mttr = int(sum(durs_sorted) / len(durs_sorted)) if durs_sorted else 0
+            median_mttr = durs_sorted[len(durs_sorted) // 2] if durs_sorted else 0
+            avg_uptime = round(sum(x["uptime_pct"] for x in summary_list) / len(summary_list), 2) if summary_list else 100.0
+            worst_dur = max((x["total_sec"] for x in summary_list), default=0)
             return {
                 "ok": True,
                 "scope": "clients",
                 "preset": preset,
+                "map_filter": mf,
+                "min_dur": min_d,
+                "flaps_skipped": flaps_skipped,
                 "from": dt_f.strftime("%Y-%m-%d %H:%M"),
                 "to": dt_t.strftime("%Y-%m-%d %H:%M"),
                 "total_outages": total_outages,
                 "unique_items": len(summary_list),
-                "total_downtime_str": _human_dur(total_down_sec),
-                "avg_mttr_str": _human_dur(int(total_down_sec / total_outages) if total_outages else 0),
+                "avg_uptime_pct": avg_uptime,
+                "worst_downtime_str": _human_dur(worst_dur),
+                "avg_mttr_str": _human_dur(avg_mttr),
+                "median_mttr_str": _human_dur(median_mttr),
                 "summary": summary_list[:300],
                 "events": filtered[:500],
             }
@@ -542,24 +594,33 @@ def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", 
         # Default scope: INFRA Outages & Pre/Post Optical Signals
         sql = """
             SELECT * FROM infra_outages
-            WHERE ((down_ts >= ? AND down_ts <= ?) OR (is_open = 1))
+            WHERE ((down_ts <= ? AND (is_open = 1 OR up_ts >= ?)) OR (is_open = 1))
         """
-        params = [ts_f, ts_t]
+        params = [ts_t, ts_f]
         if port_id:
             sql += " AND port_id = ?"
             params.append(port_id)
-        sql += " ORDER BY down_ts DESC"
+        sql += " ORDER BY is_open DESC, down_ts DESC"
         rows = conn.execute(sql, params).fetchall()
 
         filtered = []
         by_port = {}
         degraded_cnt = 0
+        open_cnt = 0
+        flaps_skipped = 0
         for r in rows:
             hay = f"{r['switch_name']} {r['switch_ip']} {r['port']} {r['description']} {r['pre_status']} {r['post_status']}".lower()
             if q_toks and not all(t in hay for t in q_toks):
                 continue
             is_open = bool(r["is_open"])
-            dur = max(0, int(now_ts - float(r["down_ts"] or now_ts))) if is_open else int(r["duration_sec"] or 0)
+            end_ts = min(now_ts, ts_t) if is_open else float(r["up_ts"] or ts_t)
+            raw_dur = max(0, int((now_ts if is_open else end_ts) - float(r["down_ts"] or now_ts))) if is_open else int(r["duration_sec"] or 0)
+            if (not is_open) and min_d > 0 and raw_dur < min_d:
+                flaps_skipped += 1
+                continue
+            dur = _clip_overlap_sec(r["down_ts"], now_ts if is_open else r["up_ts"], ts_f, ts_t, raw_dur)
+            if is_open:
+                open_cnt += 1
             delta = r["signal_delta_db"]
             if delta is not None and delta <= -1.0:
                 degraded_cnt += 1
@@ -603,8 +664,9 @@ def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", 
 
         summary_list = []
         for g in by_port.values():
+            eff_down = min(window_sec, float(g["total_sec"]))
             mttr = int(g["total_sec"] / g["outages"]) if g["outages"] else 0
-            uptime = max(0.0, min(100.0, (1.0 - (g["total_sec"] / window_sec)) * 100.0))
+            uptime = max(0.0, min(100.0, (1.0 - (eff_down / window_sec)) * 100.0))
             avg_pre = round(sum(g["pre_rxs"]) / len(g["pre_rxs"]), 2) if g["pre_rxs"] else None
             avg_post = round(sum(g["post_rxs"]) / len(g["post_rxs"]), 2) if g["post_rxs"] else None
             avg_delta = round(avg_post - avg_pre, 2) if (avg_pre is not None and avg_post is not None) else None
@@ -616,8 +678,8 @@ def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", 
                 "description": g["description"],
                 "outages": g["outages"],
                 "open_now": g["open_now"],
-                "total_sec": g["total_sec"],
-                "total_str": _human_dur(g["total_sec"]),
+                "total_sec": int(eff_down),
+                "total_str": _human_dur(int(eff_down)),
                 "mttr_str": _human_dur(mttr),
                 "uptime_pct": round(uptime, 3),
                 "avg_pre_rx": avg_pre,
@@ -627,23 +689,28 @@ def get_analytics_report(scope="infra", preset="30d", date_from="", date_to="", 
         summary_list.sort(key=lambda x: (-int(x["open_now"]), -x["outages"], -x["total_sec"]))
 
         total_outages = len(filtered)
-        total_down_sec = sum(x["duration_sec"] for x in filtered)
+        closed_durs = [x["duration_sec"] for x in filtered if not x["is_open"]]
+        avg_mttr = int(sum(closed_durs) / len(closed_durs)) if closed_durs else 0
         sample_cnt = conn.execute("SELECT COUNT(*) FROM infra_samples").fetchone()[0]
         rec_cnt = conn.execute("SELECT COUNT(*) FROM recovery_events").fetchone()[0]
         avg_uptime = round(sum(x["uptime_pct"] for x in summary_list) / len(summary_list), 3) if summary_list else 100.0
+        worst_dur = max((x["total_sec"] for x in summary_list), default=0)
 
         return {
             "ok": True,
             "scope": "infra",
             "preset": preset,
+            "min_dur": min_d,
+            "flaps_skipped": flaps_skipped,
+            "open_now_count": open_cnt,
             "from": dt_f.strftime("%Y-%m-%d %H:%M"),
             "to": dt_t.strftime("%Y-%m-%d %H:%M"),
             "total_outages": total_outages,
             "unique_items": len(summary_list),
             "degraded_count": degraded_cnt,
             "avg_uptime_pct": avg_uptime,
-            "total_downtime_str": _human_dur(total_down_sec),
-            "avg_mttr_str": _human_dur(int(total_down_sec / total_outages) if total_outages else 0),
+            "worst_downtime_str": _human_dur(worst_dur),
+            "avg_mttr_str": _human_dur(avg_mttr),
             "db_stats": {"infra_samples": sample_cnt, "recovery_events": rec_cnt},
             "summary": summary_list[:300],
             "events": filtered[:500],
@@ -715,8 +782,8 @@ def set_item_ack(item_id, action="ack", ack_by="NOC", reason="", snooze_min=0):
     return True, ""
 
 
-def export_analytics_excel_bytes(scope="infra", preset="30d", date_from="", date_to="", q="", port_id=""):
-    rep = get_analytics_report(scope=scope, preset=preset, date_from=date_from, date_to=date_to, q=q, port_id=port_id)
+def export_analytics_excel_bytes(scope="infra", preset="30d", date_from="", date_to="", q="", port_id="", map_filter="all", min_dur=0):
+    rep = get_analytics_report(scope=scope, preset=preset, date_from=date_from, date_to=date_to, q=q, port_id=port_id, map_filter=map_filter, min_dur=min_dur)
     import io as _io
     import openpyxl
     from openpyxl.styles import Alignment, Font, PatternFill

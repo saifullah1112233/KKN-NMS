@@ -1129,11 +1129,24 @@
     <button class="tool-btn" id="rep-refresh-btn" onclick="loadReportsData()">Refresh</button>
   </div>
   <div class="exp-cat-bar" id="rep-presets-bar" style="align-items:center;">
-    <div class="exp-cat-pill" id="rep-p-7d" onclick="setReportsPreset('7d')">Last 7 Days (1 Week)</div>
-    <div class="exp-cat-pill active" id="rep-p-30d" onclick="setReportsPreset('30d')">Last 30 Days (1 Month)</div>
+    <div class="exp-cat-pill" id="rep-p-24h" onclick="setReportsPreset('24h')">Last 24h</div>
+    <div class="exp-cat-pill" id="rep-p-yesterday" onclick="setReportsPreset('yesterday')">Yesterday</div>
+    <div class="exp-cat-pill" id="rep-p-7d" onclick="setReportsPreset('7d')">Last 7 Days</div>
+    <div class="exp-cat-pill active" id="rep-p-30d" onclick="setReportsPreset('30d')">Last 30 Days</div>
     <div class="exp-cat-pill" id="rep-p-1y" onclick="setReportsPreset('1y')">Last 1 Year</div>
-    <div class="exp-cat-pill" id="rep-p-custom" onclick="setReportsPreset('custom')">Custom Date Range</div>
-    <span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--subtitle);margin-left:6px;">
+    <div class="exp-cat-pill" id="rep-p-custom" onclick="setReportsPreset('custom')">Custom</div>
+    <select id="rep-map-filter" style="display:none;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:4px 8px;font-size:11.5px;" onchange="loadReportsData()">
+      <option value="all">All Maps / Sources</option>
+      <option value="CORE1">CORE1</option>
+      <option value="GR-RING">GR-RING</option>
+      <option value="DR &amp; IQ RING">DR &amp; IQ RING</option>
+      <option value="GPON OLT (U2000)">GPON OLT (U2000)</option>
+      <option value="Wireless Clients">Wireless Clients</option>
+    </select>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--subtitle);cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="rep-hide-flaps" onchange="loadReportsData()"> Hide flaps (&lt;30s)
+    </label>
+    <span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--subtitle);margin-left:4px;">
       From <input type="date" id="rep-from" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:11.5px;font-family:var(--font-mono);" onchange="onReportsDateChange()">
       To <input type="date" id="rep-to" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 7px;font-size:11.5px;font-family:var(--font-mono);" onchange="onReportsDateChange()">
     </span>
@@ -3636,11 +3649,15 @@
   function _repQueryString() {
     var df = (document.getElementById('rep-from') ? document.getElementById('rep-from').value : '') || '';
     var dt = (document.getElementById('rep-to') ? document.getElementById('rep-to').value : '') || '';
+    var mf = (document.getElementById('rep-map-filter') ? document.getElementById('rep-map-filter').value : 'all') || 'all';
+    var hideFlaps = (document.getElementById('rep-hide-flaps') && document.getElementById('rep-hide-flaps').checked) ? 30 : 0;
     return 'scope=' + encodeURIComponent(REPORTS_SCOPE) +
       '&preset=' + encodeURIComponent(REPORTS_PRESET) +
       '&from=' + encodeURIComponent(df) +
       '&to=' + encodeURIComponent(dt) +
-      '&q=' + encodeURIComponent(REPORTS_SEARCH);
+      '&q=' + encodeURIComponent(REPORTS_SEARCH) +
+      '&map=' + encodeURIComponent(mf) +
+      '&min_dur=' + hideFlaps;
   }
 
   function exportAnalyticsExcel() {
@@ -3653,7 +3670,9 @@
     var bc = document.getElementById('rep-scope-clients');
     if (b) b.classList.toggle('active-mode', REPORTS_SCOPE === 'infra');
     if (bc) bc.classList.toggle('active-mode', REPORTS_SCOPE === 'clients');
-    ['7d', '30d', '1y', 'custom'].forEach(function(p) {
+    var mfSel = document.getElementById('rep-map-filter');
+    if (mfSel) mfSel.style.display = (REPORTS_SCOPE === 'clients') ? 'inline-block' : 'none';
+    ['24h', 'yesterday', '7d', '30d', '1y', 'custom'].forEach(function(p) {
       var el = document.getElementById('rep-p-' + p);
       if (el) el.classList.toggle('active', REPORTS_PRESET === p);
     });
@@ -3673,16 +3692,17 @@
     if (!d || !bodyEl) return;
     if (kpiEl) {
       if (d.scope === 'clients') {
+        var flapNote = d.flaps_skipped > 0 ? (' · ' + d.flaps_skipped + ' flaps hidden') : '';
         kpiEl.innerHTML =
-          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Client Outages</div><div style="font-size:11px;color:var(--subtitle);">' + esc(d.from) + ' &rarr; ' + esc(d.to) + '</div></div><span class="p-pill p-down">' + d.total_outages + '</span></div>' +
-          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Affected Clients/Links</div><div style="font-size:11px;color:var(--subtitle);">Unique items with outages</div></div><span class="p-pill">' + d.unique_items + '</span></div>' +
-          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Total Downtime</div><div style="font-size:11px;color:var(--subtitle);">Combined outage duration</div></div><span class="hw-mono" style="font-weight:700;color:#fbbf24;">' + esc(d.total_downtime_str) + '</span></div>' +
-          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Avg MTTR</div><div style="font-size:11px;color:var(--subtitle);">Mean Time To Repair</div></div><span class="hw-mono" style="font-weight:700;color:var(--ok-text);">' + esc(d.avg_mttr_str) + '</span></div>';
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Down/Up Events</div><div style="font-size:11px;color:var(--subtitle);">' + esc(d.from) + ' &rarr; ' + esc(d.to) + flapNote + '</div></div><span class="p-pill ' + (d.total_outages > 0 ? 'p-down' : 'p-up') + '">' + d.total_outages + '</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Affected Clients / Links</div><div style="font-size:11px;color:var(--subtitle);">Unique items impacted</div></div><span class="p-pill">' + d.unique_items + '</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Avg Uptime (SLA)</div><div style="font-size:11px;color:var(--subtitle);">Worst single item: ' + esc(d.worst_downtime_str || '-') + '</div></div><span class="hw-mono" style="font-weight:700;color:' + ((d.avg_uptime_pct || 100) >= 99 ? 'var(--ok-text)' : '#fbbf24') + ';">' + (d.avg_uptime_pct || 100).toFixed(2) + '%</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Median / Avg Repair</div><div style="font-size:11px;color:var(--subtitle);">Avg: ' + esc(d.avg_mttr_str || '-') + ' (window-clipped)</div></div><span class="hw-mono" style="font-weight:700;color:var(--ok-text);">' + esc(d.median_mttr_str || d.avg_mttr_str || '-') + '</span></div>';
       } else {
         kpiEl.innerHTML =
-          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">INFRA Outages</div><div style="font-size:11px;color:var(--subtitle);">' + esc(d.from) + ' &rarr; ' + esc(d.to) + '</div></div><span class="p-pill ' + (d.total_outages > 0 ? 'p-down' : 'p-up') + '">' + d.total_outages + '</span></div>' +
-          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Overall Uptime (SLA)</div><div style="font-size:11px;color:var(--subtitle);">Across affected INFRA ports</div></div><span class="hw-mono" style="font-weight:700;color:var(--ok-text);">' + (d.avg_uptime_pct || 100).toFixed(3) + '%</span></div>' +
-          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Total Downtime / MTTR</div><div style="font-size:11px;color:var(--subtitle);">MTTR: ' + esc(d.avg_mttr_str) + '</div></div><span class="hw-mono" style="font-weight:700;color:#fbbf24;">' + esc(d.total_downtime_str) + '</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">INFRA Events</div><div style="font-size:11px;color:var(--subtitle);">' + esc(d.from) + ' &rarr; ' + esc(d.to) + '</div></div><span class="p-pill ' + (d.total_outages > 0 ? 'p-down' : 'p-up') + '">' + d.total_outages + (d.open_now_count > 0 ? (' · ' + d.open_now_count + ' OPEN') : '') + '</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Avg Uptime (SLA)</div><div style="font-size:11px;color:var(--subtitle);">Worst port: ' + esc(d.worst_downtime_str || '-') + '</div></div><span class="hw-mono" style="font-weight:700;color:' + ((d.avg_uptime_pct || 100) >= 99 ? 'var(--ok-text)' : '#fbbf24') + ';">' + (d.avg_uptime_pct || 100).toFixed(3) + '%</span></div>' +
+          '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Avg MTTR (Restored)</div><div style="font-size:11px;color:var(--subtitle);">Closed outages repair time</div></div><span class="hw-mono" style="font-weight:700;color:#38bdf8;">' + esc(d.avg_mttr_str || '-') + '</span></div>' +
           '<div class="cacti-tree-card"><div><div style="font-weight:700;font-size:13px;color:var(--heading);">Signal Degraded</div><div style="font-size:11px;color:var(--subtitle);">Post-up Rx &le; Pre-down -1 dB</div></div><span class="p-pill ' + (d.degraded_count > 0 ? 'p-down' : 'p-up') + '">' + (d.degraded_count || 0) + '</span></div>';
       }
     }

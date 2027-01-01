@@ -2312,6 +2312,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     date_to=(qs.get("to") or [""])[0],
                     q=(qs.get("q") or [""])[0],
                     port_id=(qs.get("port_id") or [""])[0],
+                    map_filter=(qs.get("map") or ["all"])[0],
+                    min_dur=(qs.get("min_dur") or ["0"])[0],
                 )
                 self._send_json(res, status=200)
             elif self.path.startswith("/api/export_analytics_excel"):
@@ -2324,6 +2326,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     date_to=(qs.get("to") or [""])[0],
                     q=(qs.get("q") or [""])[0],
                     port_id=(qs.get("port_id") or [""])[0],
+                    map_filter=(qs.get("map") or ["all"])[0],
+                    min_dur=(qs.get("min_dur") or ["0"])[0],
                 )
                 self.send_response(200)
                 self.send_header("Content-type", ctype)
